@@ -128,7 +128,6 @@ func _setup_theme() -> void:
 	panel_style.set_corner_radius_all(6)
 	panel_style.set_content_margin_all(8)
 	%JournalPanel.add_theme_stylebox_override("panel", panel_style)
-	%JournalPanel.custom_minimum_size = Vector2(360, 0)
 	var hsplit := get_node("HSplit") as SplitContainer
 	hsplit.dragger_visibility = SplitContainer.DRAGGER_HIDDEN
 
@@ -175,7 +174,19 @@ func _on_ship_name_gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		tabs.current_tab = TAB_VAISSEAU
 
+func _appliquer_visibilite_3d() -> void:
+	var modes := ["galactique", "systeme", "corps"]
+	for i in range(hubs_3d.size()):
+		var h: SystemeStellaire3D = hubs_3d[i]
+		if h == null or h.gal_root == null:
+			continue
+		if i < 3 and i == tabs.current_tab:
+			h.appliquer_visibilite(modes[i])
+		else:
+			h.appliquer_visibilite("")
+
 func _on_tab_changed(t: int) -> void:
+	_appliquer_visibilite_3d()
 	if t == 1 and system_map.is_current_system and ship_body != null:
 		system_map.select_body(ship_body)
 	if t == TAB_EXPLORER:
@@ -185,7 +196,7 @@ func _build_tabs() -> void:
 	tabs.tab_changed.connect(_on_tab_changed)
 	tabs.set_tab_title(0, "Carte galactique")
 	tabs.set_tab_title(1, "Carte de système")
-	tabs.set_tab_title(2, "Explorer")
+	tabs.set_tab_title(2, "Carte locale")
 	tabs.set_tab_title(3, "Équipage")
 	tabs.set_tab_title(4, "Vaisseau")
 
@@ -2061,6 +2072,7 @@ func refresh_all() -> void:
 	galaxy_map.queue_redraw()
 	for h in hubs_3d:
 		h.sync_externe(current_pos, game_seed, ship_body, _map_seed())
+	_appliquer_visibilite_3d()
 	travel_info_label.text = "Radix : %s / %s PC · Vitesse : %d PC/j" % [MAUtils.fmt_int(ship.radix_pc), MAUtils.fmt_int(ship.autonomie_pc), ship.vitesse_hyper_pc_j]
 	var dk := docked()
 	var pc := peut_commercer()

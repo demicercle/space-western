@@ -450,9 +450,7 @@ func selectionner_corps(idx: int) -> void:
 	corps3d.scale = Vector3(sc, sc, sc)
 	rayon_affiche = corps3d.rayon3d * sc
 	mode = "corps"
-	gal_root.visible = false
-	system_root.visible = not integre
-	corps3d.visible = true
+	appliquer_visibilite("corps")
 	cible = corps3d.position
 	dist_corps = 3.0
 	if torus_selection != null:
@@ -481,6 +479,25 @@ func _maj_boutons_vue() -> void:
 	btn_vue_gal.button_pressed = (mode == "galactique")
 	btn_vue_sys.button_pressed = (mode == "systeme")
 	btn_vue_loc.button_pressed = (mode == "corps")
+func appliquer_visibilite(v: String) -> void:
+	if gal_root == null or system_root == null:
+		return
+	if v == "":
+		gal_root.visible = false
+		system_root.visible = false
+		if corps3d != null:
+			corps3d.visible = false
+		return
+	if integre and mode_fixe != "":
+		v = mode_fixe
+	gal_root.visible = (v == "galactique")
+	if integre:
+		system_root.visible = (v == "systeme")
+	else:
+		system_root.visible = (v != "galactique")
+	if corps3d != null:
+		corps3d.visible = (v == "corps")
+
 func _on_vue(v: String) -> void:
 	if integre and mode_fixe != "":
 		v = mode_fixe
@@ -492,15 +509,11 @@ func _on_vue(v: String) -> void:
 		var idx := _idx_corps(corps_courant)
 		if idx >= 0 and (corps3d == null or corps_selectionne != corps_courant):
 			selectionner_corps(idx)
-			return
+		else:
+			appliquer_visibilite(v)
+		return
 	mode = v
-	gal_root.visible = (v == "galactique")
-	if integre:
-		system_root.visible = (v == "systeme")
-	else:
-		system_root.visible = (v != "galactique")
-	if corps3d != null:
-		corps3d.visible = (v == "corps")
+	appliquer_visibilite(v)
 	if torus_selection != null:
 		torus_selection.visible = (v == "corps" and not corps_selectionne.is_empty())
 	if v == "corps" and corps3d != null:

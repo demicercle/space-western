@@ -91,7 +91,7 @@ func set_body(body: Variant, graine: int) -> void:
 	fouille_label.text = ""
 	if body == null:
 		map = {}
-		title_label.text = "Explorer"
+		title_label.text = "Carte locale"
 		msg_label.text = ""
 		legend_label.text = ""
 		info_label.text = ""
@@ -106,7 +106,7 @@ func set_body(body: Variant, graine: int) -> void:
 	var taille_txt := "%d cases" % map["cells"].size()
 	if int(map.get("rayon", 0)) > 0:
 		taille_txt = "rayon %d · %d cases" % [int(map["rayon"]), map["cells"].size()]
-	title_label.text = "Explorer — %s (%s, %s · coordonnées %s)" % [str(map["nom"]), str(map["classe"]), taille_txt, coord_lbl]
+	title_label.text = "Carte locale — %s (%s, %s · coordonnées %s)" % [str(map["nom"]), str(map["classe"]), taille_txt, coord_lbl]
 	msg_label.text = ""
 	_legend()
 	info_label.text = "Cliquez sur une case hexagonale pour afficher ses caractéristiques (coordonnées, environnement, site)."

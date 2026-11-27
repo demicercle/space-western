@@ -150,7 +150,7 @@ func _ready() -> void:
 	scan_button.pressed.connect(_on_scan_pressed)
 	btns.add_child(scan_button)
 	explorer_button = Button.new()
-	explorer_button.text = "Explorer"
+	explorer_button.text = "Carte locale"
 	explorer_button.pressed.connect(_on_explore_pressed)
 	btns.add_child(explorer_button)
 	commerce_button = Button.new()
@@ -263,7 +263,7 @@ func refresh_scan_button() -> void:
 	explorer_button.disabled = not deja
 	if deja:
 		scan_button.tooltip_text = "Corps déjà scanné : toutes les informations sont révélées"
-		explorer_button.tooltip_text = "Ouvrir la carte hexagonale de ce corps (onglet Explorer)"
+		explorer_button.tooltip_text = "Ouvrir la carte hexagonale de ce corps (onglet Carte locale)"
 	else:
 		scan_button.tooltip_text = "Scanner (1 h) : test de Senseurs difficulté 2 — révèle toutes les infos du corps et détecte l'astroport"
 		explorer_button.tooltip_text = "Scanner d'abord ce corps (1 h) pour pouvoir l'explorer"

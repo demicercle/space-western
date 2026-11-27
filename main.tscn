@@ -52,7 +52,7 @@ visible = false
 layout_mode = 2
 metadata/_tab_index = 1
 
-[node name="TabExplorer" type="Control" parent="HSplit/RightVBox/Tabs" unique_id=37791331]
+[node name="TabLocale" type="Control" parent="HSplit/RightVBox/Tabs" unique_id=37791331]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 2
