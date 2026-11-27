@@ -4,6 +4,9 @@ extends Node3D
 const ECHELLE_US := 2.0
 const RAYON_ETOILE := 2.2
 const RAYON_MAX_CORPS_AFFICHE := 8.0
+const TAILLE_CELL := 1.5
+const N_CARTE := 40
+const RAYON_GAL := 30.0
 const COULEUR_ETOILE := {
 	"naine jaune": Color(1.0, 0.85, 0.4),
 	"naine rouge": Color(1.0, 0.45, 0.3),
@@ -14,21 +17,30 @@ const COULEUR_ETOILE := {
 const RAYON_CORPS := {"géante gazeuse": 3.0, "station": 1.6, "planétoïde": 1.0}
 
 var sys: Variant = null
-var mode := "systeme"
+var seed_globale := 0
+var pos := Vector2i(5, 21)
+var corps_courant: Dictionary = {}
+var mode := "galactique"
 var corps_selectionne: Dictionary = {}
 var corps3d: CorpsStellaire3D = null
 var rayon_affiche := 1.0
 var cible := Vector3.ZERO
 var rayon_systeme := 96.0
 var marker_nodes: Array = []
-var torus_selection: MeshInstance3D = null
 var anneaux: Array = []
+var torus_selection: MeshInstance3D = null
 var vaisseau_node: Node3D = null
+var gal_root: Node3D
+var gal_vaisseau: Node3D = null
+var gal_vaisseau_label: Label3D = null
+var gal_sel: MeshInstance3D = null
+var gal_cells: MeshInstance3D = null
 var system_root: Node3D
 var orbit: Node3D
 var cam: Camera3D
 var yaw := 0.9
 var pitch := 0.55
+var dist_gal := 1.8
 var dist_sys := 1.6
 var dist_corps := 3.0
 var auto_rotate := true
@@ -40,22 +52,24 @@ var mode_label: Label
 var poi_label: Label
 var seed_label: Label
 var choix_corps: OptionButton
+var seed_edit: LineEdit
+var hb_bar: HBoxContainer
+var btn_seed_alea: Button
+var btn_regenerer: Button
+var btn_vue_gal: Button
+var btn_vue_sys: Button
+var btn_vue_loc: Button
 
 func _ready() -> void:
 	_build_environment()
 	_build_camera()
 	_build_ui()
-	var s: Variant = Nav3D.systeme
-	if s == null:
-		s = FixedSystems.exxalia()
-	_definir_systeme(s)
-	if not Nav3D.corps.is_empty():
-		var idx := -1
-		for i in sys.corps.size():
-			if str(sys.corps[i].get("nom", "")) == str(Nav3D.corps.get("nom", "")):
-				idx = i
-		if idx >= 0:
-			selectionner_corps(idx)
+	seed_globale = Nav3D.seed_globale
+	pos = Nav3D.pos
+	seed_edit.text = str(seed_globale)
+	_construire_galaxie()
+	_regenerer()
+	_on_vue("galactique")
 
 func _build_environment() -> void:
 	var env := Environment.new()
@@ -94,9 +108,58 @@ func _apply_camera() -> void:
 		return
 	orbit.position = cible
 	orbit.rotation = Vector3(pitch, yaw, 0.0)
-	var base := rayon_systeme if mode == "systeme" else rayon_affiche
-	var df := dist_sys if mode == "systeme" else dist_corps
+	var base := RAYON_GAL
+	var df := dist_gal
+	if mode == "systeme":
+		base = rayon_systeme
+		df = dist_sys
+	elif mode == "corps":
+		base = rayon_affiche
+		df = dist_corps
 	cam.position = Vector3(0, 0, df * base)
+
+func _generer_systeme(p: Vector2i) -> StarSystem:
+	seed(int(hash("%d|%d|%d" % [seed_globale, p.x, p.y])))
+	var named: Variant = GalaxyData.named_at(p.x, p.y)
+	var s: StarSystem
+	if p == GalaxyData.EXXALIA:
+		s = FixedSystems.exxalia()
+	elif named != null and named["type"] == "relais":
+		s = StarSystem.generate(GalaxyData.letter_symbol(p.x), p.y, {"nom": named["nom"]})
+		StarSystem.assurer_station(s, named["nom"])
+		s.est_relais = true
+	else:
+		var opts := {}
+		if named != null:
+			opts["nom"] = named["nom"]
+		s = StarSystem.generate(GalaxyData.letter_symbol(p.x), p.y, opts)
+	return s
+
+func _regenerer() -> void:
+	Nav3D.seed_globale = seed_globale
+	Nav3D.pos = pos
+	sys = _generer_systeme(pos)
+	var cb: Variant = null
+	for c in sys.corps:
+		if str(c.get("type", "")) == "planète" and str(c.get("nom", "")) == str(sys.nom):
+			cb = c
+			break
+	if cb == null:
+		for c in sys.corps:
+			if str(c.get("type", "")) == "planète":
+				cb = c
+				break
+	if cb == null and sys.corps.size() > 0:
+		cb = sys.corps[0]
+	corps_courant = cb if cb != null else {}
+	Nav3D.corps = corps_courant
+	Nav3D.vaisseau_body = cb
+	if cb != null:
+		Nav3D.vaisseau_orbite = float(cb["orbite"])
+		Nav3D.vaisseau_angle = sys.angle_corps(cb)
+	_definir_systeme(sys)
+	_maj_pos_gal()
+	_maj_ui()
 
 func _definir_systeme(s: Variant) -> void:
 	sys = s
@@ -109,7 +172,6 @@ func _definir_systeme(s: Variant) -> void:
 		remove_child(corps3d)
 		corps3d.queue_free()
 		corps3d = null
-	mode = "systeme"
 	corps_selectionne = {}
 	rayon_systeme = maxf(10.0, float(sys.limite) * ECHELLE_US)
 	_construire_etoile()
@@ -117,8 +179,8 @@ func _definir_systeme(s: Variant) -> void:
 	_construire_corps()
 	_construire_vaisseau()
 	_remplir_choix_corps()
-	cible = Vector3.ZERO
-	dist_sys = 1.6
+	if mode != "galactique":
+		cible = Vector3.ZERO
 	_apply_camera()
 	_maj_ui()
 
@@ -309,12 +371,19 @@ func _construire_vaisseau() -> void:
 			marker_nodes[idx].add_child(t)
 
 func _graine_corps(c: Dictionary) -> int:
-	return int(hash("%s|%s|%s" % [str(sys.nom), str(sys.quad_x), str(c.get("nom", "?"))]))
+	return int(hash("%d|%s|%s|%s" % [seed_globale, str(sys.nom), str(sys.quad_x), str(c.get("nom", "?"))]))
+
+func _idx_corps(c: Dictionary) -> int:
+	for i in sys.corps.size():
+		if str(sys.corps[i].get("nom", "")) == str(c.get("nom", "")):
+			return i
+	return -1
 
 func selectionner_corps(idx: int) -> void:
 	if idx < 0 or idx >= sys.corps.size():
 		return
 	corps_selectionne = sys.corps[idx]
+	corps_courant = corps_selectionne
 	if corps3d != null:
 		remove_child(corps3d)
 		corps3d.queue_free()
@@ -330,6 +399,9 @@ func selectionner_corps(idx: int) -> void:
 	corps3d.scale = Vector3(sc, sc, sc)
 	rayon_affiche = corps3d.rayon3d * sc
 	mode = "corps"
+	gal_root.visible = false
+	system_root.visible = true
+	corps3d.visible = true
 	cible = corps3d.position
 	dist_corps = 3.0
 	if torus_selection != null:
@@ -342,18 +414,189 @@ func selectionner_corps(idx: int) -> void:
 	_apply_camera()
 	_maj_ui()
 
-func vue_systeme() -> void:
-	mode = "systeme"
-	corps_selectionne = {}
+func _on_vue(v: String) -> void:
+	if v == "corps" and not corps_courant.is_empty():
+		var idx := _idx_corps(corps_courant)
+		if idx >= 0 and (corps3d == null or corps_selectionne != corps_courant):
+			selectionner_corps(idx)
+			return
+	mode = v
+	gal_root.visible = (v == "galactique")
+	system_root.visible = (v != "galactique")
 	if corps3d != null:
-		corps3d.visible = false
+		corps3d.visible = (v == "corps")
 	if torus_selection != null:
-		torus_selection.visible = false
-	if choix_corps.item_count > 0:
-		choix_corps.select(0)
-	cible = Vector3.ZERO
+		torus_selection.visible = (v == "corps" and not corps_selectionne.is_empty())
+	if v == "corps" and corps3d != null:
+		cible = corps3d.position
+		dist_corps = 3.0
+	else:
+		cible = Vector3.ZERO
+		if v == "galactique":
+			dist_gal = 1.8
+		else:
+			dist_sys = 1.6
 	_apply_camera()
 	_maj_ui()
+
+func vue_systeme() -> void:
+	_on_vue("systeme")
+
+func _cell_pos(col: int, row: int) -> Vector3:
+	return Vector3((col - 20.5) * TAILLE_CELL, 0.0, (row - 19.5) * TAILLE_CELL)
+
+func _construire_galaxie() -> void:
+	gal_root = Node3D.new()
+	gal_root.name = "GalRoot"
+	add_child(gal_root)
+	var verts := PackedVector3Array()
+	var cols := PackedColorArray()
+	var idxs := PackedInt32Array()
+	var named_map := {}
+	for s in GalaxyData.NAMED_SYSTEMS:
+		named_map[Vector2i(int(s["col"]), int(s["row"]))] = s
+	for col in range(1, N_CARTE + 1):
+		for row in range(0, N_CARTE):
+			var p := _cell_pos(col, row)
+			var h := TAILLE_CELL * 0.42
+			var base := verts.size()
+			verts.append(p + Vector3(-h, 0.0, -h))
+			verts.append(p + Vector3(h, 0.0, -h))
+			verts.append(p + Vector3(h, 0.0, h))
+			verts.append(p + Vector3(-h, 0.0, h))
+			idxs.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+			var c: Color = Color(0.10, 0.13, 0.20)
+			var key := Vector2i(col, row)
+			if named_map.has(key):
+				var ns: Dictionary = named_map[key]
+				c = Color(1.0, 0.85, 0.3) if str(ns["type"]) == "système" else Color(0.9, 0.4, 0.4)
+			cols.append(c)
+			cols.append(c)
+			cols.append(c)
+			cols.append(c)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_COLOR] = cols
+	arr[Mesh.ARRAY_INDEX] = idxs
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	gal_cells = MeshInstance3D.new()
+	gal_cells.name = "Cellules"
+	gal_cells.mesh = am
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gal_cells.material_override = mat
+	gal_root.add_child(gal_cells)
+	var pts := PackedVector3Array()
+	var bord := (N_CARTE / 2.0 + 0.5) * TAILLE_CELL
+	for i in range(N_CARTE + 1):
+		var a := -bord + i * TAILLE_CELL
+		pts.append(Vector3(a, 0.0, -bord))
+		pts.append(Vector3(a, 0.0, bord))
+		pts.append(Vector3(-bord, 0.0, a))
+		pts.append(Vector3(bord, 0.0, a))
+	var arr2 := []
+	arr2.resize(Mesh.ARRAY_MAX)
+	arr2[Mesh.ARRAY_VERTEX] = pts
+	var am2 := ArrayMesh.new()
+	am2.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arr2)
+	var gm := MeshInstance3D.new()
+	gm.name = "Grille"
+	gm.mesh = am2
+	var gm_mat := StandardMaterial3D.new()
+	gm_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gm_mat.albedo_color = Color(1, 1, 1, 0.10)
+	gm.material_override = gm_mat
+	gal_root.add_child(gm)
+	for s in GalaxyData.NAMED_SYSTEMS:
+		var lb := Label3D.new()
+		lb.text = str(s["nom"])
+		lb.position = _cell_pos(int(s["col"]), int(s["row"])) + Vector3(0, 0.8, 0)
+		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lb.pixel_size = 0.006
+		lb.font_size = 64
+		lb.modulate = Color(1, 0.92, 0.65, 0.95)
+		gal_root.add_child(lb)
+	for col in range(1, N_CARTE + 1):
+		var lb := Label3D.new()
+		lb.text = GalaxyData.letter_symbol(col)
+		lb.position = _cell_pos(col, 0) + Vector3(0, 0.8, -TAILLE_CELL * 1.2)
+		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lb.pixel_size = 0.006
+		lb.font_size = 48
+		lb.modulate = Color(0.75, 0.8, 0.9, 0.9)
+		gal_root.add_child(lb)
+	for row in range(0, N_CARTE):
+		var lb := Label3D.new()
+		lb.text = str(row)
+		lb.position = _cell_pos(1, row) + Vector3(-TAILLE_CELL * 1.2, 0.8, 0)
+		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lb.pixel_size = 0.006
+		lb.font_size = 48
+		lb.modulate = Color(0.75, 0.8, 0.9, 0.9)
+		gal_root.add_child(lb)
+	gal_vaisseau = Node3D.new()
+	gal_vaisseau.name = "VaisseauGal"
+	var vcol := Color(1.0, 0.25, 0.2)
+	for rot in [0.0, PI / 2.0]:
+		var b := BoxMesh.new()
+		b.size = Vector3(TAILLE_CELL * 0.9, 0.08, 0.08)
+		var mi := MeshInstance3D.new()
+		mi.mesh = b
+		mi.rotation.z = rot
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = vcol
+		mi.material_override = m
+		gal_vaisseau.add_child(mi)
+	gal_vaisseau_label = Label3D.new()
+	gal_vaisseau_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	gal_vaisseau_label.pixel_size = 0.006
+	gal_vaisseau_label.font_size = 64
+	gal_vaisseau_label.modulate = Color(1.0, 0.5, 0.45)
+	gal_vaisseau_label.position = Vector3(0, 1.0, 0)
+	gal_vaisseau.add_child(gal_vaisseau_label)
+	gal_root.add_child(gal_vaisseau)
+	gal_sel = MeshInstance3D.new()
+	gal_sel.name = "CaseActuelle"
+	var qm := BoxMesh.new()
+	qm.size = Vector3(TAILLE_CELL * 0.95, 0.05, TAILLE_CELL * 0.95)
+	gal_sel.mesh = qm
+	var qmat := StandardMaterial3D.new()
+	qmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	qmat.albedo_color = Color(1.0, 0.85, 0.3, 0.35)
+	qmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gal_sel.material_override = qmat
+	gal_root.add_child(gal_sel)
+	_maj_pos_gal()
+
+func _maj_pos_gal() -> void:
+	if gal_root == null:
+		return
+	var p := _cell_pos(pos.x, pos.y)
+	if gal_vaisseau != null:
+		gal_vaisseau.position = p
+	if gal_vaisseau_label != null:
+		gal_vaisseau_label.text = GalaxyData.coord_label(pos.x, pos.y)
+	if gal_sel != null:
+		gal_sel.position = p + Vector3(0, 0.06, 0)
+
+func _clic_gal(from: Vector3, dir: Vector3) -> void:
+	if absf(dir.y) < 0.0001:
+		return
+	var t := -from.y / dir.y
+	if t <= 0.0:
+		return
+	var p := from + dir * t
+	var col := int(round(p.x / TAILLE_CELL + 20.5))
+	var row := int(round(p.z / TAILLE_CELL + 19.5))
+	if col < 1 or col > N_CARTE or row < 0 or row >= N_CARTE:
+		return
+	pos = Vector2i(col, row)
+	_regenerer()
+	_on_vue("systeme")
 
 func _corps_le_plus_proche(dir: Vector3, depuis: Vector3) -> int:
 	var best := -1
@@ -383,12 +626,14 @@ func _poi_depuis_ray(dir: Vector3) -> int:
 func _on_poi_selected(info: String) -> void:
 	poi_label.text = info
 
-func _clic_souris(pos: Vector2) -> void:
+func _clic_souris(pos2: Vector2) -> void:
 	if cam == null:
 		return
-	var from := cam.project_ray_origin(pos)
-	var dir := cam.project_ray_normal(pos)
-	if mode == "systeme":
+	var from := cam.project_ray_origin(pos2)
+	var dir := cam.project_ray_normal(pos2)
+	if mode == "galactique":
+		_clic_gal(from, dir)
+	elif mode == "systeme":
 		var idx := _corps_le_plus_proche(dir, from)
 		if idx >= 0:
 			selectionner_corps(idx)
@@ -398,7 +643,7 @@ func _clic_souris(pos: Vector2) -> void:
 			if corps3d != null:
 				corps3d.selectionner_poi(_poi_depuis_ray(dir))
 		else:
-			vue_systeme()
+			_on_vue("systeme")
 
 func _remplir_choix_corps() -> void:
 	choix_corps.clear()
@@ -409,17 +654,25 @@ func _remplir_choix_corps() -> void:
 
 func _on_choix_corps(index: int) -> void:
 	if index <= 0:
-		vue_systeme()
+		_on_vue("systeme")
 	else:
 		selectionner_corps(index - 1)
 
-func _on_nouveau_systeme() -> void:
-	seed(randi())
-	var s := StarSystem.generate(GalaxyData.letter_symbol(1 + randi() % 26), randi() % 40, {})
-	Nav3D.systeme = s
-	Nav3D.corps = {}
-	Nav3D.vaisseau_orbite = -1.0
-	_definir_systeme(s)
+func _on_seed_texte(t: String) -> void:
+	var v := t.to_int()
+	if v == 0 and t != "0":
+		v = int(hash(t))
+	seed_globale = v
+	seed_edit.text = str(seed_globale)
+	_regenerer()
+
+func _on_seed_aleatoire() -> void:
+	seed_globale = randi()
+	seed_edit.text = str(seed_globale)
+	_regenerer()
+
+func _on_regenerer() -> void:
+	_regenerer()
 
 func _on_retour() -> void:
 	get_tree().change_scene_to_file(Nav3D.scene_retour)
@@ -430,7 +683,9 @@ func _orbit(dx: float, dy: float) -> void:
 	_apply_camera()
 
 func _zoom(f: float) -> void:
-	if mode == "systeme":
+	if mode == "galactique":
+		dist_gal = clampf(dist_gal * f, 1.0, 5.0)
+	elif mode == "systeme":
 		dist_sys = clampf(dist_sys * f, 0.9, 4.0)
 	else:
 		dist_corps = clampf(dist_corps * f, 1.35, 12.0)
@@ -439,18 +694,13 @@ func _zoom(f: float) -> void:
 func _maj_ui() -> void:
 	if ui == null:
 		return
-	title_label.text = "Système stellaire 3D — %s (%s %d)" % [str(sys.nom), str(sys.quad_x), int(sys.quad_y)]
-	seed_label.text = "Quadrant %s %d · limite de saut %s US · %d corps · %s" % [str(sys.quad_x), int(sys.quad_y), MAUtils.fmt_num(float(sys.limite)), sys.corps.size(), ("vaisseau à %s US" % MAUtils.fmt_num(Nav3D.vaisseau_orbite)) if Nav3D.vaisseau_orbite >= 0.0 else "vaisseau hors système"]
-	if mode == "corps" and not corps_selectionne.is_empty():
-		mode_label.text = "Niveau de zoom : CORPS SÉLECTIONNÉ — %s (%s, %s) · %d sites" % [str(corps_selectionne.get("nom", "?")), str(corps_selectionne.get("type", "?")), str(corps_selectionne.get("diametre", "?")), int(corps3d.map["sites"].size()) if corps3d != null else 0]
-		var cles := ["type", "classe", "diametre", "atmosphere", "environnement", "temperature", "gravite", "eau", "habitee", "population", "niveau_techno", "gouvernement", "commerce", "cours", "astroport", "securite", "systeme_orbital", "couleur", "description"]
-		var lignes: Array = []
-		for k in cles:
-			if corps_selectionne.has(k):
-				lignes.append("[b]%s[/b] : %s" % [k, str(corps_selectionne[k])])
-		info_label.text = String.chr(10).join(lignes)
-	else:
-		mode_label.text = "Niveau de zoom : SYSTÈME COMPLET — cliquez sur un corps pour zoomer dessus"
+	title_label.text = "Exploration 3D — seed %d · vaisseau en %s" % [seed_globale, GalaxyData.coord_label(pos.x, pos.y)]
+	seed_label.text = "Seed globale : %d (modifiable) · coordonnées actuelles du vaisseau : %s · système : %s (%s %d) · %d corps" % [seed_globale, GalaxyData.coord_label(pos.x, pos.y), str(sys.nom), str(sys.quad_x), int(sys.quad_y), sys.corps.size()]
+	if mode == "galactique":
+		mode_label.text = "Vue : CARTE GALACTIQUE (40×40) — cliquez sur une case pour déplacer le vaisseau et régénérer le système"
+		info_label.text = "Case %s · système : %s (%s) · %d corps · vaisseau sur %s" % [GalaxyData.coord_label(pos.x, pos.y), str(sys.nom), str(sys.etoile), sys.corps.size(), str(corps_courant.get("nom", "?"))]
+	elif mode == "systeme":
+		mode_label.text = "Vue : CARTE DE SYSTÈME — cliquez sur un corps pour la carte locale"
 		var cles2 := ["etoile", "diam_etoile", "limite", "nation", "route", "gouvernement", "patrouille", "trafic", "act_solaire"]
 		var lignes2: Array = []
 		for k in cles2:
@@ -458,6 +708,14 @@ func _maj_ui() -> void:
 			if v != null and str(v) != "":
 				lignes2.append("[b]%s[/b] : %s" % [k, str(v)])
 		info_label.text = String.chr(10).join(lignes2)
+	else:
+		mode_label.text = "Vue : CARTE LOCALE — corps %s (%s, %s) · %d sites" % [str(corps_selectionne.get("nom", "?")), str(corps_selectionne.get("type", "?")), str(corps_selectionne.get("diametre", "?")), int(corps3d.map["sites"].size()) if corps3d != null else 0]
+		var cles := ["type", "classe", "diametre", "atmosphere", "environnement", "temperature", "gravite", "eau", "habitee", "population", "niveau_techno", "gouvernement", "commerce", "cours", "astroport", "securite", "systeme_orbital", "couleur", "description"]
+		var lignes: Array = []
+		for k in cles:
+			if corps_selectionne.has(k):
+				lignes.append("[b]%s[/b] : %s" % [k, str(corps_selectionne[k])])
+		info_label.text = String.chr(10).join(lignes)
 
 func _build_ui() -> void:
 	ui = CanvasLayer.new()
@@ -477,55 +735,82 @@ func _build_ui() -> void:
 	mode_label.add_theme_font_size_override("font_size", 14)
 	mode_label.add_theme_color_override("font_color", Color(0.6, 0.95, 0.7))
 	mode_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	mode_label.custom_minimum_size = Vector2(460, 0)
+	mode_label.custom_minimum_size = Vector2(500, 0)
 	vb.add_child(mode_label)
 	info_label = RichTextLabel.new()
 	info_label.bbcode_enabled = true
 	info_label.fit_content = true
-	info_label.custom_minimum_size = Vector2(460, 0)
+	info_label.custom_minimum_size = Vector2(500, 0)
 	info_label.add_theme_font_size_override("normal_font_size", 13)
 	vb.add_child(info_label)
 	poi_label = Label.new()
 	poi_label.add_theme_font_size_override("font_size", 13)
 	poi_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.4))
 	poi_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	poi_label.custom_minimum_size = Vector2(460, 0)
+	poi_label.custom_minimum_size = Vector2(500, 0)
 	vb.add_child(poi_label)
 	seed_label = Label.new()
 	seed_label.add_theme_font_size_override("font_size", 12)
 	seed_label.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
 	seed_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	seed_label.custom_minimum_size = Vector2(460, 0)
+	seed_label.custom_minimum_size = Vector2(500, 0)
 	vb.add_child(seed_label)
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 8)
-	hb.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	hb.position = Vector2(12, -48)
-	ui.add_child(hb)
+	var sp := HBoxContainer.new()
+	sp.add_theme_constant_override("separation", 6)
+	vb.add_child(sp)
+	var sl := Label.new()
+	sl.text = "Seed globale :"
+	sl.add_theme_font_size_override("font_size", 13)
+	sp.add_child(sl)
+	seed_edit = LineEdit.new()
+	seed_edit.custom_minimum_size = Vector2(110, 0)
+	seed_edit.text_submitted.connect(_on_seed_texte)
+	sp.add_child(seed_edit)
+	btn_seed_alea = Button.new()
+	btn_seed_alea.text = "Seed aléatoire"
+	btn_seed_alea.pressed.connect(_on_seed_aleatoire)
+	sp.add_child(btn_seed_alea)
+	btn_regenerer = Button.new()
+	btn_regenerer.text = "Régénérer"
+	btn_regenerer.pressed.connect(_on_regenerer)
+	sp.add_child(btn_regenerer)
+	hb_bar = HBoxContainer.new()
+	hb_bar.add_theme_constant_override("separation", 8)
+	hb_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	hb_bar.position = Vector2(12, -48)
+	ui.add_child(hb_bar)
 	var retour := Button.new()
 	retour.text = "« Retour"
 	retour.pressed.connect(_on_retour)
-	hb.add_child(retour)
+	hb_bar.add_child(retour)
+	btn_vue_gal = Button.new()
+	btn_vue_gal.text = "Carte galactique"
+	btn_vue_gal.pressed.connect(func() -> void: _on_vue("galactique"))
+	hb_bar.add_child(btn_vue_gal)
+	btn_vue_sys = Button.new()
+	btn_vue_sys.text = "Carte de système"
+	btn_vue_sys.pressed.connect(func() -> void: _on_vue("systeme"))
+	hb_bar.add_child(btn_vue_sys)
+	btn_vue_loc = Button.new()
+	btn_vue_loc.text = "Carte locale"
+	btn_vue_loc.pressed.connect(func() -> void: _on_vue("corps"))
+	hb_bar.add_child(btn_vue_loc)
 	choix_corps = OptionButton.new()
 	choix_corps.item_selected.connect(_on_choix_corps)
-	hb.add_child(choix_corps)
-	var ns := Button.new()
-	ns.text = "Système aléatoire"
-	ns.pressed.connect(_on_nouveau_systeme)
-	hb.add_child(ns)
+	hb_bar.add_child(choix_corps)
 	var rot := CheckButton.new()
 	rot.text = "Rotation auto"
 	rot.button_pressed = true
 	rot.toggled.connect(func(on: bool) -> void: auto_rotate = on)
-	hb.add_child(rot)
+	hb_bar.add_child(rot)
 	var hint := Label.new()
-	hint.text = "Niveau 1 (système) : clic sur un corps = zoom niveau 2 · Clic gauche glissé : orbite · Molette : zoom · Clic sur un marqueur : infos · Échap : niveau 1 puis retour · R : rotation auto"
+	hint.text = "Galactique : clic case = déplacer le vaisseau · Système : clic corps = carte locale · Local : clic marqueur = infos, clic vide = retour système · Glisser : orbite · Molette : zoom · Échap : remonter · R : rotation"
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
-	hb.add_child(hint)
+	hb_bar.add_child(hint)
 
 func _process(delta: float) -> void:
-	if auto_rotate and system_root != null:
+	if auto_rotate and system_root != null and mode != "galactique":
 		system_root.rotation.y += delta * 0.05
 	_apply_camera()
 
@@ -551,7 +836,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		var k := event as InputEventKey
 		if k.keycode == KEY_ESCAPE:
 			if mode == "corps":
-				vue_systeme()
+				_on_vue("systeme")
+			elif mode == "systeme":
+				_on_vue("galactique")
 			else:
 				_on_retour()
 			get_viewport().set_input_as_handled()

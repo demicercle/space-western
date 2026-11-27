@@ -409,7 +409,7 @@ func _build_pause_menu() -> void:
 	pause_menu.add_item("Cheat : soin de groupe (tout l'équipage indemne)", 7)
 	pause_menu.add_separator()
 	pause_menu.add_item("Voir le corps céleste en 3D (scène à part)", 8)
-	pause_menu.add_item("Voir le système stellaire en 3D (scène à part)", 9)
+	pause_menu.add_item("Exploration 3D : galactique / système / local (scène à part)", 9)
 	pause_menu.id_pressed.connect(_on_pause_id)
 
 func _toggle_pause_menu() -> void:
@@ -480,11 +480,10 @@ func _on_pause_id(id: int) -> void:
 			Nav3D.scene_retour = "res://main.tscn"
 			get_tree().change_scene_to_file("res://corps_stellaire_3d.tscn")
 		9:
-			Nav3D.systeme = current_system
-			Nav3D.corps = ship_body if ship_body != null else {}
-			Nav3D.vaisseau_orbite = ship_orbite_us
-			Nav3D.vaisseau_angle = ship_angle
-			Nav3D.vaisseau_body = ship_body
+			Nav3D.seed_globale = game_seed
+			Nav3D.pos = current_pos
+			Nav3D.systeme = null
+			Nav3D.corps = {}
 			Nav3D.scene_retour = "res://main.tscn"
 			get_tree().change_scene_to_file("res://systeme_stellaire_3d.tscn")
 
