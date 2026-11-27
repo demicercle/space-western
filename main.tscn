@@ -18,22 +18,14 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-split_offsets = PackedInt32Array(300, -360)
-split_offset = 300
-
-[node name="LeftPanel" type="PanelContainer" parent="HSplit" unique_id=1764852422]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(300, 0)
-layout_mode = 2
-
-[node name="LeftVBox" type="VBoxContainer" parent="HSplit/LeftPanel" unique_id=419560403]
-unique_name_in_owner = true
-layout_mode = 2
+split_offsets = PackedInt32Array(-360)
+split_offset = -360
 
 [node name="RightVBox" type="VBoxContainer" parent="HSplit" unique_id=358238205]
 layout_mode = 2
 
 [node name="TopBar" type="HBoxContainer" parent="HSplit/RightVBox" unique_id=738947115]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 8
@@ -67,16 +59,6 @@ metadata/_tab_index = 3
 visible = false
 layout_mode = 2
 metadata/_tab_index = 4
-
-[node name="TabCommerce" type="Control" parent="HSplit/RightVBox/TopBar/Tabs" unique_id=480138062]
-visible = false
-layout_mode = 2
-metadata/_tab_index = 5
-
-[node name="TabRecruter" type="Control" parent="HSplit/RightVBox/TopBar/Tabs" unique_id=374396623]
-visible = false
-layout_mode = 2
-metadata/_tab_index = 6
 
 [node name="JournalPanel" type="PanelContainer" parent="HSplit" unique_id=1910000001]
 unique_name_in_owner = true

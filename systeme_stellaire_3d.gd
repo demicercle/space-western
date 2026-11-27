@@ -451,7 +451,7 @@ func selectionner_corps(idx: int) -> void:
 	rayon_affiche = corps3d.rayon3d * sc
 	mode = "corps"
 	gal_root.visible = false
-	system_root.visible = true
+	system_root.visible = not integre
 	corps3d.visible = true
 	cible = corps3d.position
 	dist_corps = 3.0
@@ -495,7 +495,10 @@ func _on_vue(v: String) -> void:
 			return
 	mode = v
 	gal_root.visible = (v == "galactique")
-	system_root.visible = (v != "galactique")
+	if integre:
+		system_root.visible = (v == "systeme")
+	else:
+		system_root.visible = (v != "galactique")
 	if corps3d != null:
 		corps3d.visible = (v == "corps")
 	if torus_selection != null:

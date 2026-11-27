@@ -3,13 +3,12 @@ extends Control
 
 const POSTS := ["Pilote", "Vigie", "Ingénieur", "Canonnier", "Fusilier", "Cartographe / Historien"]
 const TAB_EXPLORER := 2
+const TAB_EQUIPAGE := 3
 const TAB_VAISSEAU := 4
-const TAB_COMMERCE := 5
-const TAB_RECRUTER := 6
 
 const SHIP_NAMES := ["La Guigne", "Black Pearl", "Vengeance", "L'Étoile Filante", "La Sirène", "Jolly Roger", "Faucon Noir", "La Glorieuse", "Mauvaise Fortune", "L'Épervier", "La Comète Noire", "Santa Maria"]
 
-@onready var left_vbox: VBoxContainer = %LeftVBox
+@onready var top_bar: HBoxContainer = %TopBar
 @onready var tabs: TabContainer = %Tabs
 @onready var pause_button: Button = %PauseButton
 @onready var journal_scroll: ScrollContainer = %JournalScroll
@@ -48,6 +47,10 @@ func _securite_planete() -> int:
 	return int(m.get_string())
 
 var galaxy_map: GalaxyMap
+var commerce_window: Window
+var recruit_window: Window
+var commerce_loc_button: Button
+var recruit_loc_button: Button
 var hub_gal: SystemeStellaire3D
 var hub_sys: SystemeStellaire3D
 var hub_loc: SystemeStellaire3D
@@ -107,7 +110,7 @@ static func post_name_static(i: int) -> String:
 func _ready() -> void:
 	randomize()
 	_setup_theme()
-	_build_left_panel()
+	_build_top_bar()
 	_build_tabs()
 	_build_journal()
 	_build_context_menu()
@@ -124,8 +127,10 @@ func _setup_theme() -> void:
 	panel_style.set_border_width_all(1)
 	panel_style.set_corner_radius_all(6)
 	panel_style.set_content_margin_all(8)
-	%LeftPanel.add_theme_stylebox_override("panel", panel_style)
 	%JournalPanel.add_theme_stylebox_override("panel", panel_style)
+	%JournalPanel.custom_minimum_size = Vector2(360, 0)
+	var hsplit := get_node("HSplit") as SplitContainer
+	hsplit.dragger_visibility = SplitContainer.DRAGGER_HIDDEN
 
 func apply_panel_style(p: PanelContainer) -> void:
 	if p is PostSlot:
@@ -133,64 +138,38 @@ func apply_panel_style(p: PanelContainer) -> void:
 	else:
 		p.add_theme_stylebox_override("panel", panel_style)
 
-func _build_left_panel() -> void:
+func _add_top_label(l: Control, i: int) -> void:
+	top_bar.add_child(l)
+	top_bar.move_child(l, i)
+
+func _build_top_bar() -> void:
 	calendar_label = Label.new()
 	calendar_label.add_theme_font_size_override("font_size", 13)
 	calendar_label.add_theme_color_override("font_color", Color(0.75, 0.9, 1.0))
-	left_vbox.add_child(calendar_label)
+	_add_top_label(calendar_label, 0)
 	jours_label = Label.new()
 	jours_label.add_theme_font_size_override("font_size", 12)
 	jours_label.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
-	left_vbox.add_child(jours_label)
+	_add_top_label(jours_label, 1)
 	ship_name_label = Label.new()
 	ship_name_label.add_theme_font_size_override("font_size", 16)
 	ship_name_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
 	ship_name_label.mouse_filter = Control.MOUSE_FILTER_STOP
 	ship_name_label.tooltip_text = "Ouvrir l'onglet Vaisseau"
 	ship_name_label.gui_input.connect(_on_ship_name_gui_input)
-	left_vbox.add_child(ship_name_label)
+	_add_top_label(ship_name_label, 2)
 	pos_label = Label.new()
 	pos_label.add_theme_font_size_override("font_size", 12)
 	pos_label.add_theme_color_override("font_color", Color(0.6, 0.85, 1.0))
-	left_vbox.add_child(pos_label)
-	var shb := VBoxContainer.new()
-	shb.add_theme_constant_override("separation", 2)
-	left_vbox.add_child(shb)
-	ship_health_label = Label.new()
-	ship_health_label.add_theme_font_size_override("font_size", 12)
-	shb.add_child(ship_health_label)
-	ship_health_bar = ProgressBar.new()
-	ship_health_bar.min_value = 0
-	ship_health_bar.max_value = 1
-	ship_health_bar.value = 1
-	ship_health_bar.show_percentage = false
-	ship_health_bar.custom_minimum_size = Vector2(0, 10)
-	shb.add_child(ship_health_bar)
-	radix_label = Label.new()
-	radix_label.add_theme_font_size_override("font_size", 12)
-	radix_label.add_theme_color_override("font_color", Color(0.6, 0.85, 1.0))
-	left_vbox.add_child(radix_label)
-	rations_label = Label.new()
-	rations_label.add_theme_font_size_override("font_size", 12)
-	rations_label.add_theme_color_override("font_color", Color(0.6, 0.85, 1.0))
-	left_vbox.add_child(rations_label)
+	_add_top_label(pos_label, 3)
 	credits_label = Label.new()
 	credits_label.add_theme_font_size_override("font_size", 14)
 	credits_label.add_theme_color_override("font_color", Color(0.95, 0.8, 0.4))
-	left_vbox.add_child(credits_label)
+	_add_top_label(credits_label, 4)
 	captain_label = Label.new()
 	captain_label.add_theme_font_size_override("font_size", 12)
 	captain_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.3))
-	left_vbox.add_child(captain_label)
-	var pl := Label.new()
-	pl.text = "Postes à bord :"
-	pl.add_theme_font_size_override("font_size", 12)
-	pl.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
-	pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	left_vbox.add_child(pl)
-	posts_container = VBoxContainer.new()
-	posts_container.add_theme_constant_override("separation", 6)
-	left_vbox.add_child(posts_container)
+	_add_top_label(captain_label, 5)
 
 func _on_ship_name_gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -209,8 +188,6 @@ func _build_tabs() -> void:
 	tabs.set_tab_title(2, "Explorer")
 	tabs.set_tab_title(3, "Équipage")
 	tabs.set_tab_title(4, "Vaisseau")
-	tabs.set_tab_title(5, "Commerce")
-	tabs.set_tab_title(6, "Recruter")
 
 	var tab_g: Control = tabs.get_child(0)
 	var hb := HBoxContainer.new()
@@ -298,27 +275,100 @@ func _build_tabs() -> void:
 	system_map.sys_scroll.reparent(side1, false)
 	system_map.right_top.reparent(side1, false)
 
+	var tab_c: Control = tabs.get_child(3)
+	var hb3 := HBoxContainer.new()
+	hb3.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hb3.add_theme_constant_override("separation", 10)
+	tab_c.add_child(hb3)
 	crew_panel = CrewPanel.new()
-	crew_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tabs.get_child(3).add_child(crew_panel)
+	crew_panel.size_flags_horizontal = SIZE_EXPAND_FILL
+	crew_panel.size_flags_vertical = SIZE_EXPAND_FILL
+	hb3.add_child(crew_panel)
+	var posts_panel := PanelContainer.new()
+	posts_panel.custom_minimum_size = Vector2(320, 0)
+	posts_panel.size_flags_vertical = SIZE_EXPAND_FILL
+	hb3.add_child(posts_panel)
+	apply_panel_style(posts_panel)
+	var pb := VBoxContainer.new()
+	pb.add_theme_constant_override("separation", 6)
+	posts_panel.add_child(pb)
+	var pl := Label.new()
+	pl.text = "Postes à bord :"
+	pl.add_theme_font_size_override("font_size", 12)
+	pl.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
+	pl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pb.add_child(pl)
+	posts_container = VBoxContainer.new()
+	posts_container.add_theme_constant_override("separation", 6)
+	pb.add_child(posts_container)
 
+	var tab_v: Control = tabs.get_child(4)
+	var hb4 := HBoxContainer.new()
+	hb4.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hb4.add_theme_constant_override("separation", 10)
+	tab_v.add_child(hb4)
 	ship_panel = ShipPanel.new()
-	ship_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tabs.get_child(4).add_child(ship_panel)
+	ship_panel.size_flags_horizontal = SIZE_EXPAND_FILL
+	ship_panel.size_flags_vertical = SIZE_EXPAND_FILL
+	hb4.add_child(ship_panel)
+	var etat_panel := PanelContainer.new()
+	etat_panel.custom_minimum_size = Vector2(320, 0)
+	etat_panel.size_flags_vertical = SIZE_EXPAND_FILL
+	hb4.add_child(etat_panel)
+	apply_panel_style(etat_panel)
+	var evb := VBoxContainer.new()
+	evb.add_theme_constant_override("separation", 4)
+	etat_panel.add_child(evb)
+	var et := Label.new()
+	et.text = "État du vaisseau"
+	et.add_theme_font_size_override("font_size", 15)
+	et.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	evb.add_child(et)
+	ship_health_label = Label.new()
+	ship_health_label.add_theme_font_size_override("font_size", 12)
+	evb.add_child(ship_health_label)
+	ship_health_bar = ProgressBar.new()
+	ship_health_bar.min_value = 0
+	ship_health_bar.max_value = 1
+	ship_health_bar.value = 1
+	ship_health_bar.show_percentage = false
+	ship_health_bar.custom_minimum_size = Vector2(0, 10)
+	evb.add_child(ship_health_bar)
+	radix_label = Label.new()
+	radix_label.add_theme_font_size_override("font_size", 12)
+	radix_label.add_theme_color_override("font_color", Color(0.6, 0.85, 1.0))
+	evb.add_child(radix_label)
+	rations_label = Label.new()
+	rations_label.add_theme_font_size_override("font_size", 12)
+	rations_label.add_theme_color_override("font_color", Color(0.6, 0.85, 1.0))
+	evb.add_child(rations_label)
 
-
+	commerce_window = Window.new()
+	commerce_window.title = "Commerce"
+	commerce_window.transient = true
+	commerce_window.size = Vector2i(960, 620)
+	add_child(commerce_window)
 	shop_panel = ShopPanel.new()
 	shop_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tabs.get_child(5).add_child(shop_panel)
+	commerce_window.add_child(shop_panel)
 	shop_panel.buy_requested.connect(_on_buy)
 	shop_panel.search_requested.connect(_on_rechercher)
 	shop_panel.sell_requested.connect(_on_sell)
+	commerce_window.close_requested.connect(_on_commerce_window_closed)
+	commerce_window.hide()
 
+	recruit_window = Window.new()
+	recruit_window.title = "Recruter"
+	recruit_window.transient = true
+	recruit_window.size = Vector2i(640, 560)
+	add_child(recruit_window)
 	recruit_panel = RecruitPanel.new()
 	recruit_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tabs.get_child(6).add_child(recruit_panel)
+	recruit_window.add_child(recruit_panel)
 	recruit_panel.recruit_found.connect(_on_recruit_found)
 	recruit_panel.recruit_hired.connect(_on_recruit_hired)
+	recruit_window.close_requested.connect(_on_recruit_window_closed)
+	recruit_window.hide()
 
 	var tab_e: Control = tabs.get_child(2)
 	var hb2 := HBoxContainer.new()
@@ -337,6 +387,19 @@ func _build_tabs() -> void:
 	side2.custom_minimum_size = Vector2(380, 0)
 	side2.add_theme_constant_override("separation", 6)
 	hb2.add_child(side2)
+	var btns3 := HBoxContainer.new()
+	btns3.add_theme_constant_override("separation", 8)
+	side2.add_child(btns3)
+	commerce_loc_button = Button.new()
+	commerce_loc_button.text = "Commerce"
+	commerce_loc_button.tooltip_text = "Ouvrir la fenêtre de commerce (si le corps permet de commercer)"
+	commerce_loc_button.pressed.connect(_on_commerce_loc)
+	btns3.add_child(commerce_loc_button)
+	recruit_loc_button = Button.new()
+	recruit_loc_button.text = "Recruter"
+	recruit_loc_button.tooltip_text = "Ouvrir la fenêtre de recrutement (si le corps permet de recruter)"
+	recruit_loc_button.pressed.connect(_on_recruter_loc)
+	btns3.add_child(recruit_loc_button)
 	explore_panel.title_label.reparent(side2, false)
 	explore_panel.msg_label.reparent(side2, false)
 	explore_panel.side_panel.reparent(side2, false)
@@ -766,7 +829,7 @@ func _start_game() -> void:
 	refresh_all()
 	if ship_body != null:
 		system_map.select_body(ship_body)
-	tabs.current_tab = TAB_RECRUTER
+	tabs.current_tab = TAB_EXPLORER
 
 func get_system(cell: Vector2i) -> StarSystem:
 	var key := "%d,%d" % [cell.x, cell.y]
@@ -1467,6 +1530,8 @@ func _update_buttons() -> void:
 	var pe := peut_explorer()
 	tabs.set_tab_disabled(TAB_EXPLORER, not pe)
 	system_map.commerce_button.disabled = not peut_commercer()
+	commerce_loc_button.visible = peut_commercer()
+	recruit_loc_button.visible = peut_recruter()
 	if tabs.current_tab == TAB_EXPLORER:
 		explore_panel.set_body(ship_body if pe else null, _map_seed())
 
@@ -1555,8 +1620,21 @@ func _on_fouiller() -> void:
 
 
 func _on_commerce_pressed() -> void:
+	_on_commerce_loc()
+
+func _on_commerce_loc() -> void:
 	if peut_commercer():
-		tabs.current_tab = TAB_COMMERCE
+		commerce_window.popup_centered()
+
+func _on_recruter_loc() -> void:
+	if peut_recruter():
+		recruit_window.popup_centered()
+
+func _on_commerce_window_closed() -> void:
+	commerce_window.hide()
+
+func _on_recruit_window_closed() -> void:
+	recruit_window.hide()
 
 func _post_skills() -> Dictionary:
 	var sk := {"pi": 0, "na": 0, "se": 0, "ss": 0, "ing": 0, "cae": 0, "carto": 0, "dpi": 0, "mpi": "", "dna": 0, "mna": "", "dse": 0, "mse": "", "dss": 0, "mss": "", "ding": 0, "ming": "", "dae": 0, "mae": "", "dca": 0, "mca": ""}
