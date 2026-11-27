@@ -56,6 +56,7 @@ var seed_label: Label
 var choix_corps: OptionButton
 var seed_edit: LineEdit
 var hb_bar: HBoxContainer
+var hover_label: Label
 var btn_seed_alea: Button
 var btn_regenerer: Button
 var btn_vue_gal: Button
@@ -415,6 +416,7 @@ func selectionner_corps(idx: int) -> void:
 		choix_corps.select(idx + 1)
 	_apply_camera()
 	_maj_ui()
+	_maj_boutons_vue()
 
 func _appliquer_selection() -> void:
 	if case_sel.x <= 0:
@@ -423,6 +425,12 @@ func _appliquer_selection() -> void:
 	case_sel = Vector2i(-1, -1)
 	_regenerer()
 	_on_vue("systeme")
+func _maj_boutons_vue() -> void:
+	if ui == null:
+		return
+	btn_vue_gal.button_pressed = (mode == "galactique")
+	btn_vue_sys.button_pressed = (mode == "systeme")
+	btn_vue_loc.button_pressed = (mode == "corps")
 func _on_vue(v: String) -> void:
 	if v == "systeme" and case_sel.x > 0 and case_sel != pos:
 		pos = case_sel
@@ -451,6 +459,7 @@ func _on_vue(v: String) -> void:
 			dist_sys = 1.6
 	_apply_camera()
 	_maj_ui()
+	_maj_boutons_vue()
 
 func vue_systeme() -> void:
 	_on_vue("systeme")
@@ -659,6 +668,22 @@ func _poi_depuis_ray(dir: Vector3) -> int:
 func _on_poi_selected(info: String) -> void:
 	poi_label.text = info
 
+func _maj_hover(pos2: Vector2) -> void:
+	if ui == null or cam == null:
+		return
+	if mode != "systeme":
+		hover_label.visible = false
+		return
+	var from := cam.project_ray_origin(pos2)
+	var dir := cam.project_ray_normal(pos2)
+	var idx := _corps_le_plus_proche(dir, from)
+	if idx >= 0:
+		var c: Dictionary = sys.corps[idx]
+		hover_label.text = "%s (%s, orbite %s US)" % [str(c.get("nom", "?")), str(c.get("type", "?")), MAUtils.fmt_num(float(c["orbite"]))]
+		hover_label.position = pos2 + Vector2(16, 20)
+		hover_label.visible = true
+	else:
+		hover_label.visible = false
 func _clic_souris(pos2: Vector2) -> void:
 	if cam == null:
 		return
@@ -808,6 +833,11 @@ func _build_ui() -> void:
 	btn_regenerer.text = "Régénérer"
 	btn_regenerer.pressed.connect(_on_regenerer)
 	sp.add_child(btn_regenerer)
+	hover_label = Label.new()
+	hover_label.add_theme_font_size_override("font_size", 14)
+	hover_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.7))
+	hover_label.visible = false
+	ui.add_child(hover_label)
 	hb_bar = HBoxContainer.new()
 	hb_bar.add_theme_constant_override("separation", 8)
 	hb_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -819,14 +849,17 @@ func _build_ui() -> void:
 	hb_bar.add_child(retour)
 	btn_vue_gal = Button.new()
 	btn_vue_gal.text = "Carte galactique"
+	btn_vue_gal.toggle_mode = true
 	btn_vue_gal.pressed.connect(func() -> void: _on_vue("galactique"))
 	hb_bar.add_child(btn_vue_gal)
 	btn_vue_sys = Button.new()
 	btn_vue_sys.text = "Carte de système"
+	btn_vue_sys.toggle_mode = true
 	btn_vue_sys.pressed.connect(func() -> void: _on_vue("systeme"))
 	hb_bar.add_child(btn_vue_sys)
 	btn_vue_loc = Button.new()
 	btn_vue_loc.text = "Carte locale"
+	btn_vue_loc.toggle_mode = true
 	btn_vue_loc.pressed.connect(func() -> void: _on_vue("corps"))
 	hb_bar.add_child(btn_vue_loc)
 	choix_corps = OptionButton.new()
@@ -854,6 +887,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mm.button_mask & MOUSE_BUTTON_MASK_LEFT != 0:
 			_orbit(-mm.relative.x * 0.005, -mm.relative.y * 0.005)
 			get_viewport().set_input_as_handled()
+		_maj_hover(mm.position)
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed:

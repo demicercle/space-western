@@ -50,7 +50,6 @@ var poi_label: Label
 var seed_label: Label
 var choix_corps: OptionButton
 var rot_check: CheckButton
-var btn_systeme: Button
 
 func _ready() -> void:
 	if not Nav3D.mode_integre:
@@ -493,10 +492,7 @@ func _build_ui() -> void:
 	ng.text = "Nouvelle graine"
 	ng.pressed.connect(_on_nouvelle_graine)
 	hb.add_child(ng)
-	btn_systeme = Button.new()
-	btn_systeme.text = "Voir le système en 3D"
-	btn_systeme.pressed.connect(_on_voir_systeme)
-	hb.add_child(btn_systeme)
+
 	rot_check = CheckButton.new()
 	rot_check.text = "Rotation auto"
 	rot_check.button_pressed = true
@@ -507,12 +503,6 @@ func _build_ui() -> void:
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
 	hb.add_child(hint)
-
-func _on_voir_systeme() -> void:
-	Nav3D.corps = corps
-	Nav3D.vaisseau_orbite = -1.0
-	Nav3D.scene_retour = "res://corps_stellaire_3d.tscn"
-	get_tree().change_scene_to_file("res://systeme_stellaire_3d.tscn")
 
 func _on_retour() -> void:
 	get_tree().change_scene_to_file(Nav3D.scene_retour)
