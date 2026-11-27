@@ -31,8 +31,10 @@ const SHIP_NAMES := ["La Guigne", "Black Pearl", "Vengeance", "L'Étoile Filante
 @onready var msg_label: Label = %MsgLabel
 @onready var hub_slot_gal: Control = %HubSlotGal
 @onready var hub_slot_sys: Control = %HubSlotSys
-@onready var side1: VBoxContainer = %Side1
-@onready var side1_panel: PanelContainer = %Side1Panel
+@onready var sys_side1: VBoxContainer = %SysSide1
+@onready var side_panel1: PanelContainer = %SidePanel1
+@onready var sys_side2: VBoxContainer = %SysSide2
+@onready var side_panel2: PanelContainer = %SidePanel2
 @onready var hub_slot_loc: Control = %HubSlotLoc
 @onready var side2: VBoxContainer = %Side2
 @onready var side2_panel: PanelContainer = %Side2Panel
@@ -164,6 +166,7 @@ func _on_tab_changed(t: int) -> void:
 	_appliquer_visibilite_3d()
 	if t == 1 and system_map.is_current_system and ship_body != null:
 		system_map.select_body(ship_body)
+		_maj_side_panel2()
 	if t == TAB_EXPLORER:
 		explore_panel.set_body(ship_body if peut_explorer() else null, _map_seed())
 
@@ -176,7 +179,8 @@ func _build_tabs() -> void:
 	tabs.set_tab_title(4, "Vaisseau")
 	ship_name_label.gui_input.connect(_on_ship_name_gui_input)
 	apply_panel_style(side_gal)
-	apply_panel_style(side1_panel)
+	apply_panel_style(side_panel1)
+	apply_panel_style(side_panel2)
 	apply_panel_style(side2_panel)
 	apply_panel_style(posts_panel)
 	apply_panel_style(etat_panel)
@@ -206,8 +210,8 @@ func _build_tabs() -> void:
 	system_map.right_bot.visible = false
 	hub_sys = _creer_hub_3d(hub_slot_sys, "systeme")
 	hub_sys.corps_clique.connect(_on_corps_clique_3d)
-	system_map.sys_scroll.reparent(side1, false)
-	system_map.right_top.reparent(side1, false)
+	system_map.sys_scroll.reparent(sys_side1, false)
+	system_map.right_top.reparent(sys_side2, false)
 	var tab_e: Control = tabs.get_child(2)
 	explore_panel = ExplorePanel.new()
 	tab_e.add_child(explore_panel)
@@ -286,6 +290,7 @@ func _on_annuler_itineraire() -> void:
 
 func _on_corps_clique_3d(body: Dictionary) -> void:
 	system_map.select_body(body)
+	_maj_side_panel2()
 
 func _on_poi_clique_3d(info: String) -> void:
 	explore_panel.info_label.text = info
@@ -649,6 +654,7 @@ func _start_game() -> void:
 	refresh_all()
 	if ship_body != null:
 		system_map.select_body(ship_body)
+	_maj_side_panel2()
 	tabs.current_tab = TAB_EXPLORER
 
 func get_system(cell: Vector2i) -> StarSystem:
@@ -1278,6 +1284,10 @@ func _update_system_tab() -> void:
 	system_map.set_system(current_system)
 	system_map.is_current_system = true
 	system_map.set_ship_pos(ship_orbite_us, ship_angle, ship_body)
+	_maj_side_panel2()
+
+func _maj_side_panel2() -> void:
+	side_panel2.visible = system_map.selected_body != null
 
 func _sante_mod(c: Character) -> Array:
 	var idx := c.sante_index()
