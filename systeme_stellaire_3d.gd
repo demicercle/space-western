@@ -326,6 +326,11 @@ func _pos_corps(c: Dictionary) -> Vector3:
 	var r := float(c["orbite"]) * ECHELLE_US
 	return Vector3(cos(a) * r, 0.0, sin(a) * r)
 
+func _pos_corps_monde(c: Dictionary) -> Vector3:
+	if system_root == null:
+		return _pos_corps(c)
+	return system_root.to_global(_pos_corps(c))
+
 func _couleur_corps(c: Dictionary) -> Color:
 	return MAUtils.hex_color(SystemTables.COULEURS.get(str(c.get("couleur", "")), "#a8d8ea"))
 
@@ -739,7 +744,7 @@ func _corps_le_plus_proche(dir: Vector3, depuis: Vector3) -> int:
 	var best_t := 1.0e9
 	var d0 := dir.normalized()
 	for i in sys.corps.size():
-		var centre := _pos_corps(sys.corps[i])
+		var centre := _pos_corps_monde(sys.corps[i])
 		var r := maxf(0.7, _rayon_corps_2d(sys.corps[i]) * 1.25)
 		var oc := depuis - centre
 		var b := oc.dot(d0)
