@@ -47,7 +47,7 @@ var cam: Camera3D
 var yaw := 0.9
 var pitch := 0.55
 var dist_gal := 1.8
-var dist_sys := 1.6
+var dist_sys := 1.1
 var dist_corps := 3.0
 var auto_rotate := true
 var integre := false
@@ -544,7 +544,7 @@ func _on_vue(v: String) -> void:
 		if v == "galactique":
 			dist_gal = 1.8
 		else:
-			dist_sys = 1.6
+			dist_sys = 1.1
 	_apply_camera()
 	_maj_ui()
 	_maj_boutons_vue()
@@ -870,7 +870,7 @@ func _zoom(f: float) -> void:
 	if mode == "galactique":
 		dist_gal = clampf(dist_gal * f, 1.0, 5.0)
 	elif mode == "systeme":
-		dist_sys = clampf(dist_sys * f, 0.9, 4.0)
+		dist_sys = clampf(dist_sys * f, 0.35, 4.0)
 	else:
 		dist_corps = clampf(dist_corps * f, 1.35, 12.0)
 	_apply_camera()
