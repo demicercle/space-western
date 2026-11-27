@@ -34,6 +34,8 @@ var gal_root: Node3D
 var gal_vaisseau: Node3D = null
 var gal_vaisseau_label: Label3D = null
 var gal_sel: MeshInstance3D = null
+var gal_dest: MeshInstance3D = null
+var case_sel := Vector2i(-1, -1)
 var gal_cells: MeshInstance3D = null
 var system_root: Node3D
 var orbit: Node3D
@@ -414,7 +416,18 @@ func selectionner_corps(idx: int) -> void:
 	_apply_camera()
 	_maj_ui()
 
+func _appliquer_selection() -> void:
+	if case_sel.x <= 0:
+		return
+	pos = case_sel
+	case_sel = Vector2i(-1, -1)
+	_regenerer()
+	_on_vue("systeme")
 func _on_vue(v: String) -> void:
+	if v == "systeme" and case_sel.x > 0 and case_sel != pos:
+		pos = case_sel
+		case_sel = Vector2i(-1, -1)
+		_regenerer()
 	if v == "corps" and not corps_courant.is_empty():
 		var idx := _idx_corps(corps_courant)
 		if idx >= 0 and (corps3d == null or corps_selectionne != corps_courant):
@@ -570,6 +583,18 @@ func _construire_galaxie() -> void:
 	qmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	gal_sel.material_override = qmat
 	gal_root.add_child(gal_sel)
+	gal_dest = MeshInstance3D.new()
+	gal_dest.name = "CaseSelectionnee"
+	var qm2 := BoxMesh.new()
+	qm2.size = Vector3(TAILLE_CELL * 0.9, 0.05, TAILLE_CELL * 0.9)
+	gal_dest.mesh = qm2
+	var qmat2 := StandardMaterial3D.new()
+	qmat2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	qmat2.albedo_color = Color(0.5, 1.0, 0.6, 0.4)
+	qmat2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gal_dest.material_override = qmat2
+	gal_dest.visible = false
+	gal_root.add_child(gal_dest)
 	_maj_pos_gal()
 
 func _maj_pos_gal() -> void:
@@ -582,6 +607,10 @@ func _maj_pos_gal() -> void:
 		gal_vaisseau_label.text = GalaxyData.coord_label(pos.x, pos.y)
 	if gal_sel != null:
 		gal_sel.position = p + Vector3(0, 0.06, 0)
+	if gal_dest != null:
+		gal_dest.visible = case_sel.x > 0
+		if gal_dest.visible:
+			gal_dest.position = _cell_pos(case_sel.x, case_sel.y) + Vector3(0, 0.12, 0)
 
 func _clic_gal(from: Vector3, dir: Vector3) -> void:
 	if absf(dir.y) < 0.0001:
@@ -594,9 +623,13 @@ func _clic_gal(from: Vector3, dir: Vector3) -> void:
 	var row := int(round(p.z / TAILLE_CELL + 19.5))
 	if col < 1 or col > N_CARTE or row < 0 or row >= N_CARTE:
 		return
-	pos = Vector2i(col, row)
-	_regenerer()
-	_on_vue("systeme")
+	var cell := Vector2i(col, row)
+	if case_sel == cell:
+		_appliquer_selection()
+		return
+	case_sel = cell
+	_maj_pos_gal()
+	_maj_ui()
 
 func _corps_le_plus_proche(dir: Vector3, depuis: Vector3) -> int:
 	var best := -1
@@ -697,8 +730,9 @@ func _maj_ui() -> void:
 	title_label.text = "Exploration 3D — seed %d · vaisseau en %s" % [seed_globale, GalaxyData.coord_label(pos.x, pos.y)]
 	seed_label.text = "Seed globale : %d (modifiable) · coordonnées actuelles du vaisseau : %s · système : %s (%s %d) · %d corps" % [seed_globale, GalaxyData.coord_label(pos.x, pos.y), str(sys.nom), str(sys.quad_x), int(sys.quad_y), sys.corps.size()]
 	if mode == "galactique":
-		mode_label.text = "Vue : CARTE GALACTIQUE (40×40) — cliquez sur une case pour déplacer le vaisseau et régénérer le système"
-		info_label.text = "Case %s · système : %s (%s) · %d corps · vaisseau sur %s" % [GalaxyData.coord_label(pos.x, pos.y), str(sys.nom), str(sys.etoile), sys.corps.size(), str(corps_courant.get("nom", "?"))]
+		mode_label.text = "Vue : CARTE GALACTIQUE (40×40) — cliquez sur une case pour la sélectionner (highlight vert), recliquez ou bouton « Carte de système » pour vous y rendre"
+		var sel_txt := "aucune" if case_sel.x <= 0 else GalaxyData.coord_label(case_sel.x, case_sel.y) + " (reclic ou bouton « Carte de système » pour s'y rendre)"
+		info_label.text = "Case vaisseau %s · système : %s (%s) · %d corps · vaisseau sur %s · case sélectionnée : %s" % [GalaxyData.coord_label(pos.x, pos.y), str(sys.nom), str(sys.etoile), sys.corps.size(), str(corps_courant.get("nom", "?")), sel_txt]
 	elif mode == "systeme":
 		mode_label.text = "Vue : CARTE DE SYSTÈME — cliquez sur un corps pour la carte locale"
 		var cles2 := ["etoile", "diam_etoile", "limite", "nation", "route", "gouvernement", "patrouille", "trafic", "act_solaire"]
@@ -804,7 +838,7 @@ func _build_ui() -> void:
 	rot.toggled.connect(func(on: bool) -> void: auto_rotate = on)
 	hb_bar.add_child(rot)
 	var hint := Label.new()
-	hint.text = "Galactique : clic case = déplacer le vaisseau · Système : clic corps = carte locale · Local : clic marqueur = infos, clic vide = retour système · Glisser : orbite · Molette : zoom · Échap : remonter · R : rotation"
+	hint.text = "Galactique : clic case = sélectionner (reclic = s'y rendre) · Système : clic corps = carte locale · Local : clic marqueur = infos, clic vide = retour système · Glisser : orbite · Molette : zoom · Échap : remonter · R : rotation"
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
 	hb_bar.add_child(hint)
