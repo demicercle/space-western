@@ -407,6 +407,8 @@ func _build_pause_menu() -> void:
 	pause_menu.add_item("Cheat : quick recruit (Pilote+Vigie+Ingénieur+Canonnier)", 5)
 	pause_menu.add_item("Cheat : +100 kg de nourriture", 6)
 	pause_menu.add_item("Cheat : soin de groupe (tout l'équipage indemne)", 7)
+	pause_menu.add_separator()
+	pause_menu.add_item("Voir le corps céleste en 3D (scène à part)", 8)
 	pause_menu.id_pressed.connect(_on_pause_id)
 
 func _toggle_pause_menu() -> void:
@@ -470,6 +472,10 @@ func _on_pause_id(id: int) -> void:
 				c.pv = c.pv_max
 			msg_label.text = "Cheat : soin de groupe — tout l'équipage est indemne."
 			refresh_all()
+		8:
+			CorpsStellaire3D.corps_a_voir = ship_body if ship_body != null else {}
+			CorpsStellaire3D.graine_a_voir = _map_seed()
+			get_tree().change_scene_to_file("res://corps_stellaire_3d.tscn")
 
 func _cheat_quick_recruit() -> void:
 	if characters.size() > 0:
