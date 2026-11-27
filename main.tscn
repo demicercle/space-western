@@ -1,6 +1,10 @@
-[gd_scene format=3 uid="uid://c6od53gb55wn3"]
+[gd_scene load_steps=6 format=3 uid="uid://c6od53gb55wn3"]
 
 [ext_resource type="Script" uid="uid://j7ws786666fc" path="res://main.gd" id="1_main"]
+[ext_resource type="Script" path="res://ui/crew_panel.gd" id="2_crew"]
+[ext_resource type="Script" path="res://ui/ship_panel.gd" id="3_ship"]
+[ext_resource type="Script" path="res://ui/shop_panel.gd" id="4_shop"]
+[ext_resource type="Script" path="res://ui/recruit_panel.gd" id="5_recruit"]
 
 [node name="Main" type="Control" unique_id=1553018529]
 layout_mode = 3
@@ -20,6 +24,44 @@ anchor_right = 1.0
 grow_horizontal = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 8
+
+[node name="CalendarLabel" type="Label" parent="TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.75, 0.9, 1, 1)
+
+[node name="JoursLabel" type="Label" parent="TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.7, 0.75, 0.85, 1)
+
+[node name="ShipNameLabel" type="Label" parent="TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 1
+tooltip_text = "Ouvrir l'onglet Vaisseau"
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(1, 0.85, 0.45, 1)
+
+[node name="PosLabel" type="Label" parent="TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.6, 0.85, 1, 1)
+
+[node name="CreditsLabel" type="Label" parent="TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.95, 0.8, 0.4, 1)
+
+[node name="CaptainLabel" type="Label" parent="TopBar"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(1, 0.85, 0.3, 1)
 
 [node name="HSplit" type="HSplitContainer" parent="." unique_id=1086465181]
 layout_mode = 1
@@ -47,25 +89,263 @@ current_tab = 0
 layout_mode = 2
 metadata/_tab_index = 0
 
+[node name="HubSlotGal" type="Control" parent="HSplit/RightVBox/Tabs/TabGalaxie"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SideGal" type="PanelContainer" parent="HSplit/RightVBox/Tabs/TabGalaxie"]
+unique_name_in_owner = true
+layout_mode = 3
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_top = 0.0
+anchor_bottom = 1.0
+offset_left = -388.0
+offset_top = 8.0
+offset_right = -8.0
+offset_bottom = -8.0
+custom_minimum_size = Vector2(380, 0)
+
+[node name="SideGalVBox" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabGalaxie/SideGal"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="InfoLabel" type="Label" parent="HSplit/RightVBox/Tabs/TabGalaxie/SideGal/SideGalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 12
+
+[node name="WarnLabel" type="Label" parent="HSplit/RightVBox/Tabs/TabGalaxie/SideGal/SideGalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(1, 0.85, 0.2, 1)
+
+[node name="TravelInfoLabel" type="Label" parent="HSplit/RightVBox/Tabs/TabGalaxie/SideGal/SideGalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.6, 0.85, 1, 1)
+
+[node name="ItineraireLabel" type="Label" parent="HSplit/RightVBox/Tabs/TabGalaxie/SideGal/SideGalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.65, 0.9, 0.75, 1)
+
+[node name="BtnsRow" type="HBoxContainer" parent="HSplit/RightVBox/Tabs/TabGalaxie/SideGal/SideGalVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PleinButton" type="Button" parent="HSplit/RightVBox/Tabs/TabGalaxie/SideGal/SideGalVBox/BtnsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Faire le plein"
+
+[node name="CalcButton" type="Button" parent="HSplit/RightVBox/Tabs/TabGalaxie/SideGal/SideGalVBox/BtnsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Voyager"
+disabled = true
+
+[node name="AnnulerButton" type="Button" parent="HSplit/RightVBox/Tabs/TabGalaxie/SideGal/SideGalVBox/BtnsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Annuler l'itinéraire"
+
+[node name="SysButton" type="Button" parent="HSplit/RightVBox/Tabs/TabGalaxie/SideGal/SideGalVBox/BtnsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Carte du système"
+
+[node name="MsgLabel" type="Label" parent="HSplit/RightVBox/Tabs/TabGalaxie/SideGal/SideGalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(1, 0.8, 0.4, 1)
+
 [node name="TabSysteme" type="Control" parent="HSplit/RightVBox/Tabs" unique_id=1641602498]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 1
+
+[node name="HbSys" type="HBoxContainer" parent="HSplit/RightVBox/Tabs/TabSysteme"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
+
+[node name="HubSlotSys" type="Control" parent="HSplit/RightVBox/Tabs/TabSysteme/HbSys"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Side1" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabSysteme/HbSys"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(380, 0)
+theme_override_constants/separation = 6
 
 [node name="TabLocale" type="Control" parent="HSplit/RightVBox/Tabs" unique_id=37791331]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 2
 
+[node name="HbLoc" type="HBoxContainer" parent="HSplit/RightVBox/Tabs/TabLocale"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
+
+[node name="HubSlotLoc" type="Control" parent="HSplit/RightVBox/Tabs/TabLocale/HbLoc"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Side2" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabLocale/HbLoc"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(380, 0)
+theme_override_constants/separation = 6
+
+[node name="Btns3" type="HBoxContainer" parent="HSplit/RightVBox/Tabs/TabLocale/HbLoc/Side2"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CommerceLocButton" type="Button" parent="HSplit/RightVBox/Tabs/TabLocale/HbLoc/Side2/Btns3"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Commerce"
+tooltip_text = "Ouvrir la fenêtre de commerce (si le corps permet de commercer)"
+
+[node name="RecruitLocButton" type="Button" parent="HSplit/RightVBox/Tabs/TabLocale/HbLoc/Side2/Btns3"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Recruter"
+tooltip_text = "Ouvrir la fenêtre de recrutement (si le corps permet de recruter)"
+
 [node name="TabEquipage" type="Control" parent="HSplit/RightVBox/Tabs" unique_id=1352252322]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 3
 
+[node name="HbCrew" type="HBoxContainer" parent="HSplit/RightVBox/Tabs/TabEquipage"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
+
+[node name="CrewPanel" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabEquipage/HbCrew"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("2_crew")
+
+[node name="PostsPanel" type="PanelContainer" parent="HSplit/RightVBox/Tabs/TabEquipage/HbCrew"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(320, 0)
+size_flags_vertical = 3
+
+[node name="PostsVBox" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabEquipage/HbCrew/PostsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PlLabel" type="Label" parent="HSplit/RightVBox/Tabs/TabEquipage/HbCrew/PostsPanel/PostsVBox"]
+layout_mode = 2
+text = "Postes à bord :"
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.7, 0.75, 0.85, 1)
+
+[node name="PostsContainer" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabEquipage/HbCrew/PostsPanel/PostsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
 [node name="TabVaisseau" type="Control" parent="HSplit/RightVBox/Tabs" unique_id=954161746]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 4
+
+[node name="HbShip" type="HBoxContainer" parent="HSplit/RightVBox/Tabs/TabVaisseau"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
+
+[node name="ShipPanel" type="HBoxContainer" parent="HSplit/RightVBox/Tabs/TabVaisseau/HbShip"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("3_ship")
+
+[node name="EtatPanel" type="PanelContainer" parent="HSplit/RightVBox/Tabs/TabVaisseau/HbShip"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(320, 0)
+size_flags_vertical = 3
+
+[node name="EtatVBox" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabVaisseau/HbShip/EtatPanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="EtLabel" type="Label" parent="HSplit/RightVBox/Tabs/TabVaisseau/HbShip/EtatPanel/EtatVBox"]
+layout_mode = 2
+text = "État du vaisseau"
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(1, 0.85, 0.45, 1)
+
+[node name="ShipHealthLabel" type="Label" parent="HSplit/RightVBox/Tabs/TabVaisseau/HbShip/EtatPanel/EtatVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+
+[node name="ShipHealthBar" type="ProgressBar" parent="HSplit/RightVBox/Tabs/TabVaisseau/HbShip/EtatPanel/EtatVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 10)
+max_value = 1.0
+value = 1.0
+show_percentage = false
+
+[node name="RadixLabel" type="Label" parent="HSplit/RightVBox/Tabs/TabVaisseau/HbShip/EtatPanel/EtatVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.6, 0.85, 1, 1)
+
+[node name="RationsLabel" type="Label" parent="HSplit/RightVBox/Tabs/TabVaisseau/HbShip/EtatPanel/EtatVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.6, 0.85, 1, 1)
 
 [node name="JournalPanel" type="PanelContainer" parent="HSplit" unique_id=1910000001]
 unique_name_in_owner = true
@@ -87,6 +367,48 @@ text = "Journal de bord"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
+
+[node name="JournalLabel" type="RichTextLabel" parent="HSplit/JournalPanel/JournalVBox/JournalScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+size_flags_horizontal = 3
+size_flags_vertical = 3
+scroll_active = true
+
+[node name="CommerceWindow" type="Window" parent="."]
+unique_name_in_owner = true
+visible = false
+transient = true
+title = "Commerce"
+size = Vector2i(960, 620)
+
+[node name="ShopPanel" type="VBoxContainer" parent="CommerceWindow"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("4_shop")
+
+[node name="RecruitWindow" type="Window" parent="."]
+unique_name_in_owner = true
+visible = false
+transient = true
+title = "Recruter"
+size = Vector2i(640, 560)
+
+[node name="RecruitPanel" type="ScrollContainer" parent="RecruitWindow"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("5_recruit")
 
 [node name="PauseButton" type="Button" parent="." unique_id=1340052009]
 unique_name_in_owner = true
