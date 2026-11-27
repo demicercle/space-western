@@ -180,24 +180,30 @@ visible = false
 layout_mode = 2
 metadata/_tab_index = 1
 
-[node name="HbSys" type="HBoxContainer" parent="HSplit/RightVBox/Tabs/TabSysteme" unique_id=1016403514]
-layout_mode = 1
+[node name="HubSlotSys" type="Control" parent="HSplit/RightVBox/Tabs/TabSysteme"]
+unique_name_in_owner = true
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 10
 
-[node name="HubSlotSys" type="Control" parent="HSplit/RightVBox/Tabs/TabSysteme/HbSys" unique_id=1739150575]
+[node name="Side1Panel" type="PanelContainer" parent="HSplit/RightVBox/Tabs/TabSysteme"]
 unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-
-[node name="Side1" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabSysteme/HbSys" unique_id=2146999333]
-unique_name_in_owner = true
+layout_mode = 3
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_top = 0.0
+anchor_bottom = 1.0
+offset_left = -388.0
+offset_top = 8.0
+offset_right = -8.0
+offset_bottom = -8.0
 custom_minimum_size = Vector2(380, 0)
+
+[node name="Side1" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabSysteme/Side1Panel"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 6
 
@@ -206,38 +212,44 @@ visible = false
 layout_mode = 2
 metadata/_tab_index = 2
 
-[node name="HbLoc" type="HBoxContainer" parent="HSplit/RightVBox/Tabs/TabLocale" unique_id=1197515089]
-layout_mode = 1
+[node name="HubSlotLoc" type="Control" parent="HSplit/RightVBox/Tabs/TabLocale"]
+unique_name_in_owner = true
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/separation = 10
 
-[node name="HubSlotLoc" type="Control" parent="HSplit/RightVBox/Tabs/TabLocale/HbLoc" unique_id=118798258]
+[node name="Side2Panel" type="PanelContainer" parent="HSplit/RightVBox/Tabs/TabLocale"]
 unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-
-[node name="Side2" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabLocale/HbLoc" unique_id=1658541812]
-unique_name_in_owner = true
+layout_mode = 3
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_top = 0.0
+anchor_bottom = 1.0
+offset_left = -388.0
+offset_top = 8.0
+offset_right = -8.0
+offset_bottom = -8.0
 custom_minimum_size = Vector2(380, 0)
+
+[node name="Side2" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabLocale/Side2Panel"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Btns3" type="HBoxContainer" parent="HSplit/RightVBox/Tabs/TabLocale/HbLoc/Side2" unique_id=1136609426]
+[node name="Btns3" type="HBoxContainer" parent="HSplit/RightVBox/Tabs/TabLocale/Side2Panel/Side2" unique_id=1136609426]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="CommerceLocButton" type="Button" parent="HSplit/RightVBox/Tabs/TabLocale/HbLoc/Side2/Btns3" unique_id=1631722051]
+[node name="CommerceLocButton" type="Button" parent="HSplit/RightVBox/Tabs/TabLocale/Side2Panel/Side2/Btns3" unique_id=1631722051]
 unique_name_in_owner = true
 layout_mode = 2
 tooltip_text = "Ouvrir la fenêtre de commerce (si le corps permet de commercer)"
 text = "Commerce"
 
-[node name="RecruitLocButton" type="Button" parent="HSplit/RightVBox/Tabs/TabLocale/HbLoc/Side2/Btns3" unique_id=998374070]
+[node name="RecruitLocButton" type="Button" parent="HSplit/RightVBox/Tabs/TabLocale/Side2Panel/Side2/Btns3" unique_id=998374070]
 unique_name_in_owner = true
 layout_mode = 2
 tooltip_text = "Ouvrir la fenêtre de recrutement (si le corps permet de recruter)"

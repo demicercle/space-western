@@ -32,8 +32,10 @@ const SHIP_NAMES := ["La Guigne", "Black Pearl", "Vengeance", "L'Étoile Filante
 @onready var hub_slot_gal: Control = %HubSlotGal
 @onready var hub_slot_sys: Control = %HubSlotSys
 @onready var side1: VBoxContainer = %Side1
+@onready var side1_panel: PanelContainer = %Side1Panel
 @onready var hub_slot_loc: Control = %HubSlotLoc
 @onready var side2: VBoxContainer = %Side2
+@onready var side2_panel: PanelContainer = %Side2Panel
 @onready var commerce_loc_button: Button = %CommerceLocButton
 @onready var recruit_loc_button: Button = %RecruitLocButton
 @onready var crew_panel: CrewPanel = %CrewPanel
@@ -174,6 +176,8 @@ func _build_tabs() -> void:
 	tabs.set_tab_title(4, "Vaisseau")
 	ship_name_label.gui_input.connect(_on_ship_name_gui_input)
 	apply_panel_style(side_gal)
+	apply_panel_style(side1_panel)
+	apply_panel_style(side2_panel)
 	apply_panel_style(posts_panel)
 	apply_panel_style(etat_panel)
 	galaxy_map = GalaxyMap.new()
