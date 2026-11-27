@@ -137,6 +137,6 @@ button_pressed = true
 
 [node name="Hint" type="Label" parent="UI/HbBar"]
 layout_mode = 2
-text = "Galactique : clic case = sélectionner (reclic = s'y rendre) · Système : clic corps = carte locale · Local : clic marqueur = infos, clic vide = retour système · Glisser : orbite · Molette : zoom · Échap : remonter · R : rotation"
+text = "Clic gauche : sélectionner (case galactique / corps du système / marqueur local) · Clic droit glissé : orbite de la caméra · Molette : zoom · Échap : remonter · R : rotation"
 theme_override_font_sizes/font_size = 12
 theme_override_colors/font_color = Color(0.7, 0.75, 0.85, 1)
