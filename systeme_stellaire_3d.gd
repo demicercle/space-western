@@ -7,6 +7,7 @@ signal poi_clique(info: String)
 
 const ECHELLE_US := 2.0
 const RAYON_ETOILE := 2.2
+const MARGE_ORBITE_MIN_US := 1.0
 const RAYON_MAX_CORPS_AFFICHE := 8.0
 const TAILLE_CELL := 1.5
 const N_CARTE := 40
@@ -310,7 +311,7 @@ func _anneau(r: float, col: Color, segments: int) -> MeshInstance3D:
 func _construire_anneaux() -> void:
 	anneaux.clear()
 	for c in sys.corps:
-		var a1 := _anneau(float(c["orbite"]) * ECHELLE_US, Color(1, 1, 1, 0.12), 96)
+		var a1 := _anneau(_rayon_orbite(c), Color(1, 1, 1, 0.12), 96)
 		system_root.add_child(a1)
 		anneaux.append(a1)
 	if sys.ceinture != null:
@@ -321,9 +322,12 @@ func _construire_anneaux() -> void:
 func _rayon_corps_2d(c: Dictionary) -> float:
 	return RAYON_CORPS.get(str(c.get("type", "planète")), 1.3)
 
+func _rayon_orbite(c: Dictionary) -> float:
+	return maxf(float(c["orbite"]) * ECHELLE_US, RAYON_ETOILE + MARGE_ORBITE_MIN_US * ECHELLE_US)
+
 func _pos_corps(c: Dictionary) -> Vector3:
 	var a: float = sys.angle_corps(c)
-	var r := float(c["orbite"]) * ECHELLE_US
+	var r := _rayon_orbite(c)
 	return Vector3(cos(a) * r, 0.0, sin(a) * r)
 
 func _pos_corps_monde(c: Dictionary) -> Vector3:
@@ -398,7 +402,7 @@ func _construire_vaisseau() -> void:
 		return
 	vaisseau_node = Node3D.new()
 	vaisseau_node.name = "Vaisseau"
-	var r := Nav3D.vaisseau_orbite * ECHELLE_US
+	var r := maxf(Nav3D.vaisseau_orbite * ECHELLE_US, RAYON_ETOILE + MARGE_ORBITE_MIN_US * ECHELLE_US)
 	vaisseau_node.position = Vector3(cos(Nav3D.vaisseau_angle) * r, 0.0, sin(Nav3D.vaisseau_angle) * r)
 	var col := Color(1.0, 0.25, 0.2)
 	for rot in [0.0, PI / 2.0]:
