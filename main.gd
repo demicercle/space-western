@@ -57,6 +57,7 @@ var hub_loc: SystemeStellaire3D
 var hubs_3d: Array = []
 var annuler_button: Button
 var sys_button: Button
+var side_gal: PanelContainer
 var system_map: SystemMap
 var crew_panel: CrewPanel
 var ship_panel: ShipPanel
@@ -201,22 +202,29 @@ func _build_tabs() -> void:
 	tabs.set_tab_title(4, "Vaisseau")
 
 	var tab_g: Control = tabs.get_child(0)
-	var hb := HBoxContainer.new()
-	hb.set_anchors_preset(Control.PRESET_FULL_RECT)
-	hb.add_theme_constant_override("separation", 10)
-	tab_g.add_child(hb)
 	galaxy_map = GalaxyMap.new()
 	galaxy_map.visible = false
 	galaxy_map.cell_clicked.connect(_on_cell_clicked)
 	galaxy_map.cell_right_clicked.connect(_on_cell_right_clicked)
 	galaxy_map.cell_double_clicked.connect(_on_cell_double_clicked)
-	hb.add_child(galaxy_map)
-	hub_gal = _creer_hub_3d(hb, "galactique")
+	tab_g.add_child(galaxy_map)
+	hub_gal = _creer_hub_3d(tab_g, "galactique")
 	hub_gal.case_selectionnee.connect(_on_case_selectionnee)
+	side_gal = PanelContainer.new()
+	side_gal.custom_minimum_size = Vector2(380, 0)
+	side_gal.anchor_left = 1.0
+	side_gal.anchor_right = 1.0
+	side_gal.anchor_top = 0.0
+	side_gal.anchor_bottom = 1.0
+	side_gal.offset_left = -388.0
+	side_gal.offset_top = 8.0
+	side_gal.offset_right = -8.0
+	side_gal.offset_bottom = -8.0
+	tab_g.add_child(side_gal)
+	apply_panel_style(side_gal)
 	var side := VBoxContainer.new()
-	side.custom_minimum_size = Vector2(380, 0)
 	side.add_theme_constant_override("separation", 6)
-	hb.add_child(side)
+	side_gal.add_child(side)
 	info_label = Label.new()
 	info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info_label.add_theme_font_size_override("font_size", 12)
@@ -426,6 +434,7 @@ func _build_journal() -> void:
 func _creer_hub_3d(parent: Control, p_mode: String) -> SystemeStellaire3D:
 	var svc := SubViewportContainer.new()
 	svc.stretch = true
+	svc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	svc.size_flags_horizontal = SIZE_EXPAND_FILL
 	svc.size_flags_vertical = SIZE_EXPAND_FILL
 	parent.add_child(svc)
