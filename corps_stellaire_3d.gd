@@ -1,8 +1,7 @@
 class_name CorpsStellaire3D
 extends Node3D
 
-static var corps_a_voir: Dictionary = {}
-static var graine_a_voir := -1
+signal poi_selected(info: String)
 
 const GLYPHES := {
 	"Astroport": "▲", "Mégalopole": "■", "Ville": "■", "Village": "□", "Colonie": "▫",
@@ -62,26 +61,33 @@ var seed_label: Label
 var params_label: Label
 var choix_corps: OptionButton
 var rot_check: CheckButton
+var btn_systeme: Button
 var opt_type: OptionButton
 var opt_classe: OptionButton
 var opt_diam: OptionButton
 
 func _ready() -> void:
-	_build_environment()
+	if not Nav3D.mode_integre:
+		_build_environment()
 	_build_camera()
-	_build_ui()
 	var sys := FixedSystems.exxalia()
-	var b: Dictionary = corps_a_voir
+	var b: Dictionary = Nav3D.corps
 	if b.is_empty():
 		b = sys.corps[1]
 	base_corps = b
+	graine = Nav3D.graine if Nav3D.graine >= 0 else int(hash(str(b.get("nom", "?")) + "|3d"))
+	if Nav3D.mode_integre:
+		cam.current = false
+		set_process_unhandled_input(false)
+		_definir_corps(b.duplicate(true), graine)
+		return
+	_build_ui()
 	for i in sys.corps.size():
 		choix_corps.add_item(str(sys.corps[i].get("nom", "?")), i)
 		if str(b.get("nom", "")) == str(sys.corps[i].get("nom", "")):
 			choix_corps.select(i)
 	if choix_corps.selected < 0:
 		choix_corps.select(1)
-	graine = graine_a_voir if graine_a_voir >= 0 else int(hash(str(b.get("nom", "?")) + "|3d"))
 	_syncer_params_depuis_corps(b)
 	_definir_corps(_corps_depuis_params(), graine)
 
@@ -487,13 +493,15 @@ func _poi_depuis_direction(dir: Vector3) -> int:
 
 func selectionner_poi(idx: int) -> void:
 	selected_poi = idx
-	if idx < 0 or not map["sites"].has(idx):
-		poi_label.text = "Aucun point d'intérêt sélectionné."
-		return
-	var t := str(map["sites"][idx])
-	var i := int(idx)
-	var env := str(map["envs"][i]) if i < map["envs"].size() else "?"
-	poi_label.text = "Site : %s %s · case %s · environnement : %s" % [str(GLYPHES.get(t, "?")), t, PlanetMap.coord_case(map, i), PlanetMap.libelle_env(env)]
+	var info := "Aucun point d'intérêt sélectionné."
+	if idx >= 0 and map["sites"].has(idx):
+		var t := str(map["sites"][idx])
+		var i := int(idx)
+		var env := str(map["envs"][i]) if i < map["envs"].size() else "?"
+		info = "Site : %s %s · case %s · environnement : %s" % [str(GLYPHES.get(t, "?")), t, PlanetMap.coord_case(map, i), PlanetMap.libelle_env(env)]
+	poi_selected.emit(info)
+	if ui != null:
+		poi_label.text = info
 
 func _maj_ui() -> void:
 	if ui == null:
@@ -621,6 +629,10 @@ func _build_ui() -> void:
 	ng.text = "Nouvelle graine"
 	ng.pressed.connect(_on_nouvelle_graine)
 	hb.add_child(ng)
+	btn_systeme = Button.new()
+	btn_systeme.text = "Voir le système en 3D"
+	btn_systeme.pressed.connect(_on_voir_systeme)
+	hb.add_child(btn_systeme)
 	rot_check = CheckButton.new()
 	rot_check.text = "Rotation auto"
 	rot_check.button_pressed = true
@@ -680,8 +692,13 @@ func _on_param_changed(_index: int = -1) -> void:
 		return
 	_definir_corps(_corps_depuis_params(), graine)
 
+func _on_voir_systeme() -> void:
+	Nav3D.corps = corps
+	Nav3D.vaisseau_orbite = -1.0
+	Nav3D.scene_retour = "res://corps_stellaire_3d.tscn"
+	get_tree().change_scene_to_file("res://systeme_stellaire_3d.tscn")
 func _on_retour() -> void:
-	get_tree().change_scene_to_file("res://main.tscn")
+	get_tree().change_scene_to_file(Nav3D.scene_retour)
 
 func _on_nouvelle_graine() -> void:
 	graine = randi()
