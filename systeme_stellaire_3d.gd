@@ -1,6 +1,10 @@
 class_name SystemeStellaire3D
 extends Node3D
 
+signal case_selectionnee(cell: Vector2i)
+signal corps_clique(body: Dictionary)
+signal poi_clique(info: String)
+
 const ECHELLE_US := 2.0
 const RAYON_ETOILE := 2.2
 const RAYON_MAX_CORPS_AFFICHE := 8.0
@@ -46,6 +50,12 @@ var dist_gal := 1.8
 var dist_sys := 1.6
 var dist_corps := 3.0
 var auto_rotate := true
+var integre := false
+var mode_fixe := ""
+var graine_externe := -1
+var corps_externe: Variant = null
+var corps_externe_nom := ""
+var _sync_key := ""
 
 var ui: CanvasLayer
 var title_label: Label
@@ -64,15 +74,44 @@ var btn_vue_sys: Button
 var btn_vue_loc: Button
 
 func _ready() -> void:
+	integre = Nav3D.mode_integre
+	mode_fixe = Nav3D.mode_fixe if integre else ""
 	_build_environment()
 	_build_camera()
-	_build_ui()
+	if not integre:
+		_build_ui()
 	seed_globale = Nav3D.seed_globale
 	pos = Nav3D.pos
-	seed_edit.text = str(seed_globale)
+	if seed_edit != null:
+		seed_edit.text = str(seed_globale)
 	_construire_galaxie()
 	_regenerer()
-	_on_vue("galactique")
+	if integre and mode_fixe != "":
+		_on_vue(mode_fixe)
+	else:
+		_on_vue("galactique")
+
+func sync_externe(p_pos: Vector2i, p_seed: int, p_corps: Variant, p_graine: int) -> void:
+	var p_nom := ""
+	if p_corps != null and p_corps is Dictionary:
+		p_nom = str(p_corps.get("nom", ""))
+	var key := "%d|%d|%d|%s|%d" % [p_pos.x, p_pos.y, p_seed, p_nom, p_graine]
+	if key == _sync_key and sys != null:
+		return
+	_sync_key = key
+	graine_externe = p_graine
+	corps_externe = p_corps
+	corps_externe_nom = p_nom
+	seed_globale = p_seed
+	pos = p_pos
+	if seed_edit != null:
+		seed_edit.text = str(seed_globale)
+	_regenerer()
+	if corps_externe != null and mode == "corps":
+		var idx := _idx_corps(corps_externe)
+		if idx >= 0:
+			selectionner_corps(idx)
+	_maj_pos_gal()
 
 func _build_environment() -> void:
 	var env := Environment.new()
@@ -143,10 +182,16 @@ func _regenerer() -> void:
 	Nav3D.pos = pos
 	sys = _generer_systeme(pos)
 	var cb: Variant = null
-	for c in sys.corps:
-		if str(c.get("type", "")) == "planète" and str(c.get("nom", "")) == str(sys.nom):
-			cb = c
-			break
+	if corps_externe != null and corps_externe is Dictionary and not corps_externe.is_empty():
+		for c in sys.corps:
+			if str(c.get("nom", "")) == str(corps_externe.get("nom", "")):
+				cb = c
+				break
+	if cb == null:
+		for c in sys.corps:
+			if str(c.get("type", "")) == "planète" and str(c.get("nom", "")) == str(sys.nom):
+				cb = c
+				break
 	if cb == null:
 		for c in sys.corps:
 			if str(c.get("type", "")) == "planète":
@@ -393,7 +438,10 @@ func selectionner_corps(idx: int) -> void:
 		corps3d = null
 	Nav3D.mode_integre = true
 	Nav3D.corps = corps_selectionne
-	Nav3D.graine = _graine_corps(corps_selectionne)
+	var g := _graine_corps(corps_selectionne)
+	if graine_externe >= 0 and str(corps_selectionne.get("nom", "?")) == corps_externe_nom:
+		g = graine_externe
+	Nav3D.graine = g
 	corps3d = load("res://corps_stellaire_3d.tscn").instantiate()
 	corps3d.poi_selected.connect(_on_poi_selected)
 	add_child(corps3d)
@@ -412,13 +460,15 @@ func selectionner_corps(idx: int) -> void:
 		torus_selection.position = _pos_corps(corps_selectionne)
 		var br := _rayon_corps_2d(corps_selectionne)
 		torus_selection.scale = Vector3.ONE * ((br + 0.7) / 1.075)
-	if choix_corps.item_count > idx + 1:
+	if choix_corps != null and choix_corps.item_count > idx + 1:
 		choix_corps.select(idx + 1)
 	_apply_camera()
 	_maj_ui()
 	_maj_boutons_vue()
 
 func _appliquer_selection() -> void:
+	if integre:
+		return
 	if case_sel.x <= 0:
 		return
 	pos = case_sel
@@ -432,7 +482,9 @@ func _maj_boutons_vue() -> void:
 	btn_vue_sys.button_pressed = (mode == "systeme")
 	btn_vue_loc.button_pressed = (mode == "corps")
 func _on_vue(v: String) -> void:
-	if v == "systeme" and case_sel.x > 0 and case_sel != pos:
+	if integre and mode_fixe != "":
+		v = mode_fixe
+	if v == "systeme" and not integre and case_sel.x > 0 and case_sel != pos:
 		pos = case_sel
 		case_sel = Vector2i(-1, -1)
 		_regenerer()
@@ -633,6 +685,15 @@ func _clic_gal(from: Vector3, dir: Vector3) -> void:
 	if col < 1 or col > N_CARTE or row < 0 or row >= N_CARTE:
 		return
 	var cell := Vector2i(col, row)
+	if integre:
+		if case_sel == cell:
+			case_sel = Vector2i(-1, -1)
+		else:
+			case_sel = cell
+		case_selectionnee.emit(case_sel)
+		_maj_pos_gal()
+		_maj_ui()
+		return
 	if case_sel == cell:
 		_appliquer_selection()
 		return
@@ -666,7 +727,9 @@ func _poi_depuis_ray(dir: Vector3) -> int:
 	return corps3d._poi_depuis_direction((p1 - p0).normalized())
 
 func _on_poi_selected(info: String) -> void:
-	poi_label.text = info
+	if poi_label != null:
+		poi_label.text = info
+	poi_clique.emit(info)
 
 func _maj_hover(pos2: Vector2) -> void:
 	if ui == null or cam == null:
@@ -694,16 +757,33 @@ func _clic_souris(pos2: Vector2) -> void:
 	elif mode == "systeme":
 		var idx := _corps_le_plus_proche(dir, from)
 		if idx >= 0:
-			selectionner_corps(idx)
+			if integre and mode_fixe == "systeme":
+				_selectionner_corps_2d(idx)
+			else:
+				selectionner_corps(idx)
 	else:
 		var d := _distance_ray_point(from, from + dir * 2000.0, cible)
 		if d < rayon_affiche * 1.15:
 			if corps3d != null:
 				corps3d.selectionner_poi(_poi_depuis_ray(dir))
-		else:
+		elif not (integre and mode_fixe == "corps"):
 			_on_vue("systeme")
 
+func _selectionner_corps_2d(idx: int) -> void:
+	if idx < 0 or idx >= sys.corps.size():
+		return
+	corps_selectionne = sys.corps[idx]
+	if torus_selection != null:
+		torus_selection.visible = true
+		torus_selection.position = _pos_corps(corps_selectionne)
+		var br := _rayon_corps_2d(corps_selectionne)
+		torus_selection.scale = Vector3.ONE * ((br + 0.7) / 1.075)
+	corps_clique.emit(corps_selectionne)
+	_maj_ui()
+
 func _remplir_choix_corps() -> void:
+	if choix_corps == null:
+		return
 	choix_corps.clear()
 	choix_corps.add_item("— système complet —", 0)
 	for i in sys.corps.size():
@@ -903,7 +983,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var k := event as InputEventKey
 		if k.keycode == KEY_ESCAPE:
-			if mode == "corps":
+			if integre:
+				get_viewport().set_input_as_handled()
+			elif mode == "corps":
 				_on_vue("systeme")
 			elif mode == "systeme":
 				_on_vue("galactique")

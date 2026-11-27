@@ -12,6 +12,7 @@ const SHIP_NAMES := ["La Guigne", "Black Pearl", "Vengeance", "L'Étoile Filante
 @onready var left_vbox: VBoxContainer = %LeftVBox
 @onready var tabs: TabContainer = %Tabs
 @onready var pause_button: Button = %PauseButton
+@onready var journal_scroll: ScrollContainer = %JournalScroll
 
 var ship: Ship
 var characters: Array = []
@@ -47,6 +48,12 @@ func _securite_planete() -> int:
 	return int(m.get_string())
 
 var galaxy_map: GalaxyMap
+var hub_gal: SystemeStellaire3D
+var hub_sys: SystemeStellaire3D
+var hub_loc: SystemeStellaire3D
+var hubs_3d: Array = []
+var annuler_button: Button
+var sys_button: Button
 var system_map: SystemMap
 var crew_panel: CrewPanel
 var ship_panel: ShipPanel
@@ -102,6 +109,7 @@ func _ready() -> void:
 	_setup_theme()
 	_build_left_panel()
 	_build_tabs()
+	_build_journal()
 	_build_context_menu()
 	_build_pause_menu()
 	pause_button.pressed.connect(_toggle_pause_menu)
@@ -117,6 +125,7 @@ func _setup_theme() -> void:
 	panel_style.set_corner_radius_all(6)
 	panel_style.set_content_margin_all(8)
 	%LeftPanel.add_theme_stylebox_override("panel", panel_style)
+	%JournalPanel.add_theme_stylebox_override("panel", panel_style)
 
 func apply_panel_style(p: PanelContainer) -> void:
 	if p is PostSlot:
@@ -209,12 +218,13 @@ func _build_tabs() -> void:
 	hb.add_theme_constant_override("separation", 10)
 	tab_g.add_child(hb)
 	galaxy_map = GalaxyMap.new()
-	galaxy_map.size_flags_horizontal = SIZE_EXPAND_FILL
-	galaxy_map.size_flags_vertical = SIZE_EXPAND_FILL
+	galaxy_map.visible = false
 	galaxy_map.cell_clicked.connect(_on_cell_clicked)
 	galaxy_map.cell_right_clicked.connect(_on_cell_right_clicked)
 	galaxy_map.cell_double_clicked.connect(_on_cell_double_clicked)
 	hb.add_child(galaxy_map)
+	hub_gal = _creer_hub_3d(hb, "galactique")
+	hub_gal.case_selectionnee.connect(_on_case_selectionnee)
 	var side := VBoxContainer.new()
 	side.custom_minimum_size = Vector2(380, 0)
 	side.add_theme_constant_override("separation", 6)
@@ -250,28 +260,43 @@ func _build_tabs() -> void:
 	calc_button.disabled = true
 	calc_button.pressed.connect(_on_calc_voyage)
 	btns.add_child(calc_button)
+	annuler_button = Button.new()
+	annuler_button.text = "Annuler l'itinéraire"
+	annuler_button.pressed.connect(_on_annuler_itineraire)
+	btns.add_child(annuler_button)
+	sys_button = Button.new()
+	sys_button.text = "Carte du système"
+	sys_button.pressed.connect(func() -> void: tabs.current_tab = 1)
+	btns.add_child(sys_button)
 	msg_label = Label.new()
 	msg_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	msg_label.add_theme_font_size_override("font_size", 11)
 	msg_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.4))
 	side.add_child(msg_label)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = SIZE_EXPAND_FILL
-	side.add_child(scroll)
-	journal = RichTextLabel.new()
-	journal.bbcode_enabled = true
-	journal.size_flags_horizontal = SIZE_EXPAND_FILL
-	journal.size_flags_vertical = SIZE_EXPAND_FILL
-	journal.scroll_active = true
-	scroll.add_child(journal)
 
+	var tab_s: Control = tabs.get_child(1)
+	var hb1 := HBoxContainer.new()
+	hb1.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hb1.add_theme_constant_override("separation", 10)
+	tab_s.add_child(hb1)
 	system_map = SystemMap.new()
 	system_map.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tabs.get_child(1).add_child(system_map)
+	hb1.add_child(system_map)
 	system_map.travel_requested.connect(_on_voyage_inter)
 	system_map.scan_requested.connect(_on_scanner)
 	system_map.explore_requested.connect(_on_explore_pressed)
 	system_map.commerce_requested.connect(_on_commerce_pressed)
+	system_map.visible = false
+	system_map.canvas.visible = false
+	system_map.right_bot.visible = false
+	hub_sys = _creer_hub_3d(hb1, "systeme")
+	hub_sys.corps_clique.connect(_on_corps_clique_3d)
+	var side1 := VBoxContainer.new()
+	side1.custom_minimum_size = Vector2(380, 0)
+	side1.add_theme_constant_override("separation", 6)
+	hb1.add_child(side1)
+	system_map.sys_scroll.reparent(side1, false)
+	system_map.right_top.reparent(side1, false)
 
 	crew_panel = CrewPanel.new()
 	crew_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -295,10 +320,92 @@ func _build_tabs() -> void:
 	recruit_panel.recruit_found.connect(_on_recruit_found)
 	recruit_panel.recruit_hired.connect(_on_recruit_hired)
 
+	var tab_e: Control = tabs.get_child(2)
+	var hb2 := HBoxContainer.new()
+	hb2.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hb2.add_theme_constant_override("separation", 10)
+	tab_e.add_child(hb2)
 	explore_panel = ExplorePanel.new()
 	explore_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
-	tabs.get_child(2).add_child(explore_panel)
+	hb2.add_child(explore_panel)
 	explore_panel.fouiller_requested.connect(_on_fouiller)
+	explore_panel.visible = false
+	explore_panel.canvas.visible = false
+	hub_loc = _creer_hub_3d(hb2, "corps")
+	hub_loc.poi_clique.connect(_on_poi_clique_3d)
+	var side2 := VBoxContainer.new()
+	side2.custom_minimum_size = Vector2(380, 0)
+	side2.add_theme_constant_override("separation", 6)
+	hb2.add_child(side2)
+	explore_panel.title_label.reparent(side2, false)
+	explore_panel.msg_label.reparent(side2, false)
+	explore_panel.side_panel.reparent(side2, false)
+
+func _build_journal() -> void:
+	journal = RichTextLabel.new()
+	journal.bbcode_enabled = true
+	journal.size_flags_horizontal = SIZE_EXPAND_FILL
+	journal.size_flags_vertical = SIZE_EXPAND_FILL
+	journal.scroll_active = true
+	journal_scroll.add_child(journal)
+
+func _creer_hub_3d(parent: Control, p_mode: String) -> SystemeStellaire3D:
+	var svc := SubViewportContainer.new()
+	svc.stretch = true
+	svc.size_flags_horizontal = SIZE_EXPAND_FILL
+	svc.size_flags_vertical = SIZE_EXPAND_FILL
+	parent.add_child(svc)
+	var sv := SubViewport.new()
+	sv.handle_input_locally = true
+	sv.size = Vector2(800, 600)
+	svc.add_child(sv)
+	svc.resized.connect(func() -> void: sv.size = svc.size)
+	Nav3D.mode_integre = true
+	Nav3D.mode_fixe = p_mode
+	Nav3D.seed_globale = game_seed
+	Nav3D.pos = current_pos
+	var hub: SystemeStellaire3D = load("res://systeme_stellaire_3d.tscn").instantiate()
+	sv.add_child(hub)
+	Nav3D.mode_integre = false
+	Nav3D.mode_fixe = ""
+	hubs_3d.append(hub)
+	return hub
+
+func _append_journal(t: String) -> void:
+	if journal.text == "":
+		journal.text = t
+	else:
+		journal.text += "\n" + t
+
+func _on_case_selectionnee(cell: Vector2i) -> void:
+	if cell.x <= 0 or cell == current_pos:
+		destination = Vector2i(-1, -1)
+		distance = 0
+	else:
+		destination = cell
+		distance = GalaxyData.distance_pc(current_pos, destination)
+	galaxy_map.destination = destination
+	galaxy_map.queue_redraw()
+	msg_label.text = ""
+	_update_info_label()
+	_update_buttons()
+	_update_system_tab()
+
+func _on_annuler_itineraire() -> void:
+	destination = Vector2i(-1, -1)
+	distance = 0
+	galaxy_map.destination = destination
+	galaxy_map.queue_redraw()
+	msg_label.text = ""
+	_update_info_label()
+	_update_buttons()
+	_update_system_tab()
+
+func _on_corps_clique_3d(body: Dictionary) -> void:
+	system_map.select_body(body)
+
+func _on_poi_clique_3d(info: String) -> void:
+	explore_panel.info_label.text = info
 
 func _build_context_menu() -> void:
 	context_menu = PopupMenu.new()
@@ -1066,7 +1173,7 @@ func _on_scanner() -> void:
 			bb += "[color=ff5544]Scan échoué[/color] — 1 h écoulée, rescan possible.\n"
 		else:
 			bb += "[color=ff5544]Scan échoué[/color] — 1 h écoulée (infos précédentes conservées).\n"
-	system_map.append_journal(bb)
+	_append_journal(bb)
 	if r["ok"] and astro:
 		system_map.set_message("Scan OK : astroport détecté sur %s — commerce et recrutement disponibles." % str(sb.get("nom", "?")))
 	elif r["ok"]:
@@ -1331,7 +1438,7 @@ func salaire_jour() -> int:
 func _update_info_label() -> void:
 	var pos_txt := "Position : %s (%s)" % [GalaxyData.coord_label(current_pos.x, current_pos.y), GalaxyData.coord_text(current_pos.x, current_pos.y)]
 	if destination.x < 0:
-		info_label.text = pos_txt + "\nClic gauche : choisir une destination · double-clic gauche : ouvrir la carte du système · clic droit : annuler la destination."
+		info_label.text = pos_txt + "\nCliquez sur une case de la carte galactique 3D pour choisir une destination · bouton « Carte du système » pour ouvrir le système · « Annuler l'itinéraire » pour annuler."
 		itineraire_label.text = _itineraire_txt()
 		warn_label.text = ""
 		return
@@ -1817,10 +1924,7 @@ func _render_journal(res: Dictionary, dest_sys: StarSystem, sal_total: int, prel
 	if int(T.get("pieces_used", 0)) > 0:
 		bb += "Pièces détachées consommées (réparations) : %d — reste en soute : %s\n" % [int(T["pieces_used"]), MAUtils.fmt_int(int(ship.cargaison.get("Pièces détachées (1 kg)", 0)))]
 	bb += "Bonus de pilotage gagnés : +%s PC\n" % MAUtils.fmt_num(T["bonus"])
-	if geo:
-		journal.text = bb
-	else:
-		system_map.set_journal(bb)
+	journal.text = bb
 
 func _on_recruit_found(c: Character) -> void:
 	avancer_heure(1)
@@ -1877,6 +1981,8 @@ func refresh_all() -> void:
 	_update_system_tab()
 	galaxy_map.current_pos = current_pos
 	galaxy_map.queue_redraw()
+	for h in hubs_3d:
+		h.sync_externe(current_pos, game_seed, ship_body, _map_seed())
 	travel_info_label.text = "Radix : %s / %s PC · Vitesse : %d PC/j" % [MAUtils.fmt_int(ship.radix_pc), MAUtils.fmt_int(ship.autonomie_pc), ship.vitesse_hyper_pc_j]
 	var dk := docked()
 	var pc := peut_commercer()

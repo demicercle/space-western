@@ -95,6 +95,9 @@ class MapCanvas extends Control:
 			draw_string(ThemeDB.fallback_font, sp + Vector2(10, -10), "Vaisseau (%s US)" % MAUtils.fmt_num(ship_orbite), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.45, 0.4))
 
 var canvas: MapCanvas
+var sys_scroll: ScrollContainer
+var right_top: VBoxContainer
+var right_bot: VBoxContainer
 var sys_details: RichTextLabel
 var body_details: RichTextLabel
 var travel_button: Button
@@ -117,7 +120,7 @@ func _ready() -> void:
 	add_theme_constant_override("v_separation", 10)
 	size_flags_horizontal = SIZE_EXPAND_FILL
 	size_flags_vertical = SIZE_EXPAND_FILL
-	var sys_scroll := ScrollContainer.new()
+	sys_scroll = ScrollContainer.new()
 	sys_scroll.size_flags_horizontal = SIZE_EXPAND_FILL
 	sys_scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	sys_scroll.custom_minimum_size = Vector2(340, 200)
@@ -129,7 +132,7 @@ func _ready() -> void:
 	sys_details.size_flags_vertical = SIZE_EXPAND_FILL
 	sys_details.scroll_active = true
 	sys_scroll.add_child(sys_details)
-	var right_top := VBoxContainer.new()
+	right_top = VBoxContainer.new()
 	right_top.size_flags_horizontal = SIZE_EXPAND_FILL
 	right_top.size_flags_vertical = SIZE_EXPAND_FILL
 	right_top.add_theme_constant_override("separation", 6)
@@ -179,7 +182,7 @@ func _ready() -> void:
 	canvas.body_hit.connect(_on_body_hit)
 	canvas.body_deselected.connect(_on_body_deselected)
 	add_child(canvas)
-	var right_bot := VBoxContainer.new()
+	right_bot = VBoxContainer.new()
 	right_bot.size_flags_horizontal = SIZE_EXPAND_FILL
 	right_bot.size_flags_vertical = SIZE_EXPAND_FILL
 	right_bot.add_theme_constant_override("separation", 4)

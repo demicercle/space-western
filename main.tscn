@@ -18,7 +18,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-split_offsets = PackedInt32Array(300)
+split_offsets = PackedInt32Array(300, -360)
 split_offset = 300
 
 [node name="LeftPanel" type="PanelContainer" parent="HSplit" unique_id=1764852422]
@@ -77,6 +77,27 @@ metadata/_tab_index = 5
 visible = false
 layout_mode = 2
 metadata/_tab_index = 6
+
+[node name="JournalPanel" type="PanelContainer" parent="HSplit" unique_id=1910000001]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+
+[node name="JournalVBox" type="VBoxContainer" parent="HSplit/JournalPanel" unique_id=1910000002]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="JournalHeader" type="Label" parent="HSplit/JournalPanel/JournalVBox" unique_id=1910000003]
+layout_mode = 2
+text = "Journal de bord"
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(1, 0.85, 0.45, 1)
+
+[node name="JournalScroll" type="ScrollContainer" parent="HSplit/JournalPanel/JournalVBox" unique_id=1910000004]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
 
 [node name="PauseButton" type="Button" parent="." unique_id=1340052009]
 unique_name_in_owner = true
