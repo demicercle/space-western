@@ -42,16 +42,25 @@ var dist_f := 2.8
 var auto_rotate := true
 var selected_poi := -1
 
-var ui: CanvasLayer
-var title_label: Label
-var info_label: RichTextLabel
-var legend_label: Label
-var poi_label: Label
-var seed_label: Label
-var choix_corps: OptionButton
-var rot_check: CheckButton
+@onready var ui: CanvasLayer = %UI
+@onready var title_label: Label = %TitleLabel
+@onready var info_label: RichTextLabel = %InfoLabel
+@onready var legend_label: Label = %LegendLabel
+@onready var poi_label: Label = %PoiLabel
+@onready var seed_label: Label = %SeedLabel
+@onready var choix_corps: OptionButton = %ChoixCorps
+@onready var rot_check: CheckButton = %RotCheck
+@onready var btn_retour: Button = %BtnRetour
+@onready var btn_nouvelle_graine: Button = %BtnNouvelleGraine
+
+func _conectar_ui() -> void:
+	btn_retour.pressed.connect(_on_retour)
+	btn_nouvelle_graine.pressed.connect(_on_nouvelle_graine)
+	choix_corps.item_selected.connect(_on_choix_corps)
+	rot_check.toggled.connect(func(on: bool) -> void: auto_rotate = on)
 
 func _ready() -> void:
+	_conectar_ui()
 	if not Nav3D.mode_integre:
 		_build_environment()
 	_build_camera()
@@ -75,11 +84,11 @@ func _ready() -> void:
 	base_corps = b
 	graine = Nav3D.graine if Nav3D.graine >= 0 else int(hash(str(b.get("nom", "?")) + "|3d"))
 	if Nav3D.mode_integre:
+		ui.visible = false
 		cam.current = false
 		set_process_unhandled_input(false)
 		_definir_corps(b.duplicate(true), graine)
 		return
-	_build_ui()
 	for i in sys.corps.size():
 		choix_corps.add_item(str(sys.corps[i].get("nom", "?")), i)
 		if str(b.get("nom", "")) == str(sys.corps[i].get("nom", "")):
@@ -414,11 +423,11 @@ func selectionner_poi(idx: int) -> void:
 		var env := str(map["envs"][i]) if i < map["envs"].size() else "?"
 		info = "Site : %s %s · case %s · environnement : %s" % [str(GLYPHES.get(t, "?")), t, PlanetMap.coord_case(map, i), PlanetMap.libelle_env(env)]
 	poi_selected.emit(info)
-	if ui != null:
+	if ui.visible:
 		poi_label.text = info
 
 func _maj_ui() -> void:
-	if ui == null:
+	if not ui.visible:
 		return
 	title_label.text = "Corps céleste 3D — %s" % str(corps.get("nom", "?"))
 	seed_label.text = "Graine : %d · coordonnées %s · %d cases · rayon 3D : %s · rendu : %s" % [graine, str(map.get("coord", "?")), int(map.get("cases", 0)), MAUtils.fmt_num(rayon3d), mode_rendu]
@@ -439,70 +448,6 @@ func _maj_ui() -> void:
 		parts.append("%s %s ×%d" % [str(GLYPHES.get(k, "?")), str(k), int(counts[k])])
 	legend_label.text = "Points d'intérêt : " + (", ".join(parts) if not parts.is_empty() else "aucun")
 	poi_label.text = "Cliquez sur un marqueur pour afficher ses caractéristiques."
-
-func _build_ui() -> void:
-	ui = CanvasLayer.new()
-	add_child(ui)
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	panel.position = Vector2(12, 12)
-	ui.add_child(panel)
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 4)
-	panel.add_child(vb)
-	title_label = Label.new()
-	title_label.add_theme_font_size_override("font_size", 18)
-	title_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
-	vb.add_child(title_label)
-	info_label = RichTextLabel.new()
-	info_label.bbcode_enabled = true
-	info_label.fit_content = true
-	info_label.custom_minimum_size = Vector2(440, 0)
-	info_label.add_theme_font_size_override("normal_font_size", 13)
-	vb.add_child(info_label)
-	legend_label = Label.new()
-	legend_label.add_theme_font_size_override("font_size", 12)
-	legend_label.add_theme_color_override("font_color", Color(0.75, 0.9, 0.75))
-	legend_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	legend_label.custom_minimum_size = Vector2(440, 0)
-	vb.add_child(legend_label)
-	poi_label = Label.new()
-	poi_label.add_theme_font_size_override("font_size", 13)
-	poi_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.4))
-	poi_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	poi_label.custom_minimum_size = Vector2(440, 0)
-	vb.add_child(poi_label)
-	seed_label = Label.new()
-	seed_label.add_theme_font_size_override("font_size", 12)
-	seed_label.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
-	vb.add_child(seed_label)
-	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 8)
-	hb.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	hb.position = Vector2(12, -48)
-	ui.add_child(hb)
-	var retour := Button.new()
-	retour.text = "« Retour"
-	retour.pressed.connect(_on_retour)
-	hb.add_child(retour)
-	choix_corps = OptionButton.new()
-	choix_corps.item_selected.connect(_on_choix_corps)
-	hb.add_child(choix_corps)
-	var ng := Button.new()
-	ng.text = "Nouvelle graine"
-	ng.pressed.connect(_on_nouvelle_graine)
-	hb.add_child(ng)
-
-	rot_check = CheckButton.new()
-	rot_check.text = "Rotation auto"
-	rot_check.button_pressed = true
-	rot_check.toggled.connect(func(on: bool) -> void: auto_rotate = on)
-	hb.add_child(rot_check)
-	var hint := Label.new()
-	hint.text = "Clic gauche glissé : orbiter · Molette : zoom · Clic sur un marqueur : infos · R : rotation auto · Échap : retour"
-	hint.add_theme_font_size_override("font_size", 12)
-	hint.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
-	hb.add_child(hint)
 
 func _on_retour() -> void:
 	get_tree().change_scene_to_file(Nav3D.scene_retour)

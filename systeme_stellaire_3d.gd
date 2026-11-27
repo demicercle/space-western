@@ -57,33 +57,49 @@ var corps_externe: Variant = null
 var corps_externe_nom := ""
 var _sync_key := ""
 
-var ui: CanvasLayer
-var title_label: Label
-var info_label: RichTextLabel
-var mode_label: Label
-var poi_label: Label
-var seed_label: Label
-var choix_corps: OptionButton
-var seed_edit: LineEdit
-var hb_bar: HBoxContainer
-var hover_label: Label
-var btn_seed_alea: Button
-var btn_regenerer: Button
-var btn_vue_gal: Button
-var btn_vue_sys: Button
-var btn_vue_loc: Button
+@onready var ui: CanvasLayer = %UI
+@onready var title_label: Label = %TitleLabel
+@onready var info_label: RichTextLabel = %InfoLabel
+@onready var mode_label: Label = %ModeLabel
+@onready var poi_label: Label = %PoiLabel
+@onready var seed_label: Label = %SeedLabel
+@onready var choix_corps: OptionButton = %ChoixCorps
+@onready var seed_edit: LineEdit = %SeedEdit
+@onready var hb_bar: HBoxContainer = %HbBar
+@onready var hover_label: Label = %HoverLabel
+@onready var btn_seed_alea: Button = %BtnSeedAlea
+@onready var btn_regenerer: Button = %BtnRegen
+@onready var btn_vue_gal: Button = %BtnVueGal
+@onready var btn_vue_sys: Button = %BtnVueSys
+@onready var btn_vue_loc: Button = %BtnVueLoc
+@onready var btn_retour: Button = %BtnRetour
+@onready var rot_check: CheckButton = %RotCheck
+
+func _ui_on() -> bool:
+	return ui != null and ui.visible
+
+func _conectar_ui() -> void:
+	btn_retour.pressed.connect(_on_retour)
+	btn_vue_gal.pressed.connect(func() -> void: _on_vue("galactique"))
+	btn_vue_sys.pressed.connect(func() -> void: _on_vue("systeme"))
+	btn_vue_loc.pressed.connect(func() -> void: _on_vue("corps"))
+	btn_seed_alea.pressed.connect(_on_seed_aleatoire)
+	btn_regenerer.pressed.connect(_on_regenerer)
+	seed_edit.text_submitted.connect(_on_seed_texte)
+	choix_corps.item_selected.connect(_on_choix_corps)
+	rot_check.toggled.connect(func(on: bool) -> void: auto_rotate = on)
 
 func _ready() -> void:
 	integre = Nav3D.mode_integre
 	mode_fixe = Nav3D.mode_fixe if integre else ""
+	_conectar_ui()
+	if integre:
+		ui.visible = false
 	_build_environment()
 	_build_camera()
-	if not integre:
-		_build_ui()
 	seed_globale = Nav3D.seed_globale
 	pos = Nav3D.pos
-	if seed_edit != null:
-		seed_edit.text = str(seed_globale)
+	seed_edit.text = str(seed_globale)
 	_construire_galaxie()
 	_regenerer()
 	if integre and mode_fixe != "":
@@ -104,8 +120,7 @@ func sync_externe(p_pos: Vector2i, p_seed: int, p_corps: Variant, p_graine: int)
 	corps_externe_nom = p_nom
 	seed_globale = p_seed
 	pos = p_pos
-	if seed_edit != null:
-		seed_edit.text = str(seed_globale)
+	seed_edit.text = str(seed_globale)
 	_regenerer()
 	if corps_externe != null and mode == "corps":
 		var idx := _idx_corps(corps_externe)
@@ -458,7 +473,7 @@ func selectionner_corps(idx: int) -> void:
 		torus_selection.position = _pos_corps(corps_selectionne)
 		var br := _rayon_corps_2d(corps_selectionne)
 		torus_selection.scale = Vector3.ONE * ((br + 0.7) / 1.075)
-	if choix_corps != null and choix_corps.item_count > idx + 1:
+	if _ui_on() and choix_corps.item_count > idx + 1:
 		choix_corps.select(idx + 1)
 	_apply_camera()
 	_maj_ui()
@@ -474,7 +489,7 @@ func _appliquer_selection() -> void:
 	_regenerer()
 	_on_vue("systeme")
 func _maj_boutons_vue() -> void:
-	if ui == null:
+	if not _ui_on():
 		return
 	btn_vue_gal.button_pressed = (mode == "galactique")
 	btn_vue_sys.button_pressed = (mode == "systeme")
@@ -743,12 +758,12 @@ func _poi_depuis_ray(dir: Vector3) -> int:
 	return corps3d._poi_depuis_direction((p1 - p0).normalized())
 
 func _on_poi_selected(info: String) -> void:
-	if poi_label != null:
+	if _ui_on():
 		poi_label.text = info
 	poi_clique.emit(info)
 
 func _maj_hover(pos2: Vector2) -> void:
-	if ui == null or cam == null:
+	if not _ui_on() or cam == null:
 		return
 	if mode != "systeme":
 		hover_label.visible = false
@@ -798,7 +813,7 @@ func _selectionner_corps_2d(idx: int) -> void:
 	_maj_ui()
 
 func _remplir_choix_corps() -> void:
-	if choix_corps == null:
+	if not _ui_on():
 		return
 	choix_corps.clear()
 	choix_corps.add_item("— système complet —", 0)
@@ -846,7 +861,7 @@ func _zoom(f: float) -> void:
 	_apply_camera()
 
 func _maj_ui() -> void:
-	if ui == null:
+	if not _ui_on():
 		return
 	title_label.text = "Exploration 3D — seed %d · vaisseau en %s" % [seed_globale, GalaxyData.coord_label(pos.x, pos.y)]
 	seed_label.text = "Seed globale : %d (modifiable) · coordonnées actuelles du vaisseau : %s · système : %s (%s %d) · %d corps" % [seed_globale, GalaxyData.coord_label(pos.x, pos.y), str(sys.nom), str(sys.quad_x), int(sys.quad_y), sys.corps.size()]
@@ -871,106 +886,6 @@ func _maj_ui() -> void:
 			if corps_selectionne.has(k):
 				lignes.append("[b]%s[/b] : %s" % [k, str(corps_selectionne[k])])
 		info_label.text = String.chr(10).join(lignes)
-
-func _build_ui() -> void:
-	ui = CanvasLayer.new()
-	add_child(ui)
-	var panel := PanelContainer.new()
-	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	panel.position = Vector2(12, 12)
-	ui.add_child(panel)
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 4)
-	panel.add_child(vb)
-	title_label = Label.new()
-	title_label.add_theme_font_size_override("font_size", 18)
-	title_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
-	vb.add_child(title_label)
-	mode_label = Label.new()
-	mode_label.add_theme_font_size_override("font_size", 14)
-	mode_label.add_theme_color_override("font_color", Color(0.6, 0.95, 0.7))
-	mode_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	mode_label.custom_minimum_size = Vector2(500, 0)
-	vb.add_child(mode_label)
-	info_label = RichTextLabel.new()
-	info_label.bbcode_enabled = true
-	info_label.fit_content = true
-	info_label.custom_minimum_size = Vector2(500, 0)
-	info_label.add_theme_font_size_override("normal_font_size", 13)
-	vb.add_child(info_label)
-	poi_label = Label.new()
-	poi_label.add_theme_font_size_override("font_size", 13)
-	poi_label.add_theme_color_override("font_color", Color(1.0, 0.8, 0.4))
-	poi_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	poi_label.custom_minimum_size = Vector2(500, 0)
-	vb.add_child(poi_label)
-	seed_label = Label.new()
-	seed_label.add_theme_font_size_override("font_size", 12)
-	seed_label.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
-	seed_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	seed_label.custom_minimum_size = Vector2(500, 0)
-	vb.add_child(seed_label)
-	var sp := HBoxContainer.new()
-	sp.add_theme_constant_override("separation", 6)
-	vb.add_child(sp)
-	var sl := Label.new()
-	sl.text = "Seed globale :"
-	sl.add_theme_font_size_override("font_size", 13)
-	sp.add_child(sl)
-	seed_edit = LineEdit.new()
-	seed_edit.custom_minimum_size = Vector2(110, 0)
-	seed_edit.text_submitted.connect(_on_seed_texte)
-	sp.add_child(seed_edit)
-	btn_seed_alea = Button.new()
-	btn_seed_alea.text = "Seed aléatoire"
-	btn_seed_alea.pressed.connect(_on_seed_aleatoire)
-	sp.add_child(btn_seed_alea)
-	btn_regenerer = Button.new()
-	btn_regenerer.text = "Régénérer"
-	btn_regenerer.pressed.connect(_on_regenerer)
-	sp.add_child(btn_regenerer)
-	hover_label = Label.new()
-	hover_label.add_theme_font_size_override("font_size", 14)
-	hover_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.7))
-	hover_label.visible = false
-	ui.add_child(hover_label)
-	hb_bar = HBoxContainer.new()
-	hb_bar.add_theme_constant_override("separation", 8)
-	hb_bar.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	hb_bar.position = Vector2(12, -48)
-	ui.add_child(hb_bar)
-	var retour := Button.new()
-	retour.text = "« Retour"
-	retour.pressed.connect(_on_retour)
-	hb_bar.add_child(retour)
-	btn_vue_gal = Button.new()
-	btn_vue_gal.text = "Carte galactique"
-	btn_vue_gal.toggle_mode = true
-	btn_vue_gal.pressed.connect(func() -> void: _on_vue("galactique"))
-	hb_bar.add_child(btn_vue_gal)
-	btn_vue_sys = Button.new()
-	btn_vue_sys.text = "Carte de système"
-	btn_vue_sys.toggle_mode = true
-	btn_vue_sys.pressed.connect(func() -> void: _on_vue("systeme"))
-	hb_bar.add_child(btn_vue_sys)
-	btn_vue_loc = Button.new()
-	btn_vue_loc.text = "Carte locale"
-	btn_vue_loc.toggle_mode = true
-	btn_vue_loc.pressed.connect(func() -> void: _on_vue("corps"))
-	hb_bar.add_child(btn_vue_loc)
-	choix_corps = OptionButton.new()
-	choix_corps.item_selected.connect(_on_choix_corps)
-	hb_bar.add_child(choix_corps)
-	var rot := CheckButton.new()
-	rot.text = "Rotation auto"
-	rot.button_pressed = true
-	rot.toggled.connect(func(on: bool) -> void: auto_rotate = on)
-	hb_bar.add_child(rot)
-	var hint := Label.new()
-	hint.text = "Galactique : clic case = sélectionner (reclic = s'y rendre) · Système : clic corps = carte locale · Local : clic marqueur = infos, clic vide = retour système · Glisser : orbite · Molette : zoom · Échap : remonter · R : rotation"
-	hint.add_theme_font_size_override("font_size", 12)
-	hint.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
-	hb_bar.add_child(hint)
 
 func _process(delta: float) -> void:
 	if auto_rotate and system_root != null and mode != "galactique":

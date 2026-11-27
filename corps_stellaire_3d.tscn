@@ -4,3 +4,92 @@
 
 [node name="CorpsStellaire3D" type="Node3D"]
 script = ExtResource("1_corps3d")
+
+[node name="UI" type="CanvasLayer" parent="."]
+unique_name_in_owner = true
+
+[node name="Panel" type="PanelContainer" parent="UI"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 0
+offset_left = 12.0
+offset_top = 12.0
+offset_right = 12.0
+offset_bottom = 12.0
+custom_minimum_size = Vector2(460, 0)
+
+[node name="VBox" type="VBoxContainer" parent="UI/Panel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TitleLabel" type="Label" parent="UI/Panel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Corps céleste 3D"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(1, 0.85, 0.45, 1)
+
+[node name="InfoLabel" type="RichTextLabel" parent="UI/Panel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+custom_minimum_size = Vector2(440, 0)
+theme_override_font_sizes/normal_font_size = 13
+
+[node name="LegendLabel" type="Label" parent="UI/Panel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 2
+custom_minimum_size = Vector2(440, 0)
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.75, 0.9, 0.75, 1)
+
+[node name="PoiLabel" type="Label" parent="UI/Panel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 2
+custom_minimum_size = Vector2(440, 0)
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(1, 0.8, 0.4, 1)
+
+[node name="SeedLabel" type="Label" parent="UI/Panel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.7, 0.75, 0.85, 1)
+
+[node name="HbBar" type="HBoxContainer" parent="UI"]
+unique_name_in_owner = true
+layout_mode = 3
+anchors_preset = 2
+offset_left = 12.0
+offset_top = -48.0
+theme_override_constants/separation = 8
+
+[node name="BtnRetour" type="Button" parent="UI/HbBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "« Retour"
+
+[node name="ChoixCorps" type="OptionButton" parent="UI/HbBar"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="BtnNouvelleGraine" type="Button" parent="UI/HbBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Nouvelle graine"
+
+[node name="RotCheck" type="CheckButton" parent="UI/HbBar"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Rotation auto"
+button_pressed = true
+
+[node name="Hint" type="Label" parent="UI/HbBar"]
+layout_mode = 2
+text = "Clic gauche glissé : orbiter · Molette : zoom · Clic sur un marqueur : infos · R : rotation auto · Échap : retour"
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.7, 0.75, 0.85, 1)
