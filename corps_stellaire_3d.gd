@@ -19,13 +19,28 @@ const TAILLE_SITE := {
 	"Crique": 0.05, "Ruines": 0.07, "Décharge": 0.07, "Champ de bataille": 0.07, "Épave": 0.075,
 }
 
+const TYPES_CORPS := ["planète", "géante gazeuse", "planétoïde", "station"]
+const POIDS_TYPES := [["planète", 60], ["géante gazeuse", 15], ["planétoïde", 15], ["station", 10]]
+const CLASSES_TOUT := ["M", "G", "planétoïde", "station spatiale", "station orbitale"]
+const CLASSES_PAR_TYPE := {
+	"planète": ["M"],
+	"géante gazeuse": ["G"],
+	"planétoïde": ["planétoïde"],
+	"station": ["station spatiale", "station orbitale"],
+}
+const RENDU_TXT := {"sphere": "sphère texturée", "potato": "patatoïde (astéroïde)", "csg_boxes": "formes CSG box combinées (station)"}
+
 var corps: Dictionary = {}
+var base_corps: Dictionary = {}
 var map: Dictionary = {}
 var graine := 0
 var rayon3d := 5.0
+var mode_rendu := "sphere"
 var _max_r := 1.0
 var _idx_par_case := {}
 var _dirs_sites := {}
+var _noise := FastNoiseLite.new()
+var _box_parts: Array = []
 
 var body_pivot: Node3D
 var mesh_inst: MeshInstance3D
@@ -44,8 +59,12 @@ var info_label: RichTextLabel
 var legend_label: Label
 var poi_label: Label
 var seed_label: Label
+var params_label: Label
 var choix_corps: OptionButton
 var rot_check: CheckButton
+var opt_type: OptionButton
+var opt_classe: OptionButton
+var opt_diam: OptionButton
 
 func _ready() -> void:
 	_build_environment()
@@ -55,6 +74,7 @@ func _ready() -> void:
 	var b: Dictionary = corps_a_voir
 	if b.is_empty():
 		b = sys.corps[1]
+	base_corps = b
 	for i in sys.corps.size():
 		choix_corps.add_item(str(sys.corps[i].get("nom", "?")), i)
 		if str(b.get("nom", "")) == str(sys.corps[i].get("nom", "")):
@@ -62,7 +82,8 @@ func _ready() -> void:
 	if choix_corps.selected < 0:
 		choix_corps.select(1)
 	graine = graine_a_voir if graine_a_voir >= 0 else int(hash(str(b.get("nom", "?")) + "|3d"))
-	_definir_corps(b, graine)
+	_syncer_params_depuis_corps(b)
+	_definir_corps(_corps_depuis_params(), graine)
 
 func _build_environment() -> void:
 	var env := Environment.new()
@@ -102,12 +123,100 @@ func _apply_camera() -> void:
 	orbit.rotation = Vector3(pitch, yaw, 0.0)
 	cam.position = Vector3(0, 0, dist_f * rayon3d)
 
+static func _diams_type(t: String) -> Array:
+	match t:
+		"planète":
+			var a: Array = []
+			for d in range(5, 26):
+				a.append("%d K" % d)
+			return a
+		"géante gazeuse":
+			var a: Array = []
+			for d in range(30, 100):
+				a.append("%d K" % d)
+			return a
+		"planétoïde":
+			return ["0,5 K", "1 K", "2 K", "3 K"]
+		"station":
+			return ["1 K", "2 K", "3 K", "5 K", "« aussi grosse qu'une petite lune »"]
+	return ["0,5 K", "1 K", "2 K", "3 K", "5 K", "10 K", "15 K", "20 K", "25 K", "30 K", "50 K", "75 K", "99 K", "« aussi grosse qu'une petite lune »"]
+
+static func _classes_type(t: String) -> Array:
+	if CLASSES_PAR_TYPE.has(t):
+		return CLASSES_PAR_TYPE[t]
+	return CLASSES_TOUT
+
+func _type_selectionne() -> String:
+	return opt_type.get_item_text(opt_type.selected)
+
+func _resoudre_type() -> String:
+	var t := _type_selectionne()
+	if t == "aléatoire":
+		return str(MAUtils.wpick(POIDS_TYPES))
+	return t
+
+func _resoudre_classe(t: String) -> String:
+	var c := opt_classe.get_item_text(opt_classe.selected)
+	var dispo: Array = _classes_type(t)
+	if c == "aléatoire" or not dispo.has(c):
+		return str(MAUtils.pick(dispo))
+	return c
+
+func _resoudre_diametre(t: String) -> String:
+	var d := opt_diam.get_item_text(opt_diam.selected)
+	var dispo: Array = _diams_type(t)
+	if d == "aléatoire" or not dispo.has(d):
+		match t:
+			"planète":
+				return "%d K" % (5 + randi() % 20)
+			"géante gazeuse":
+				return "%d K" % (30 + randi() % 70)
+			_:
+				return str(MAUtils.pick(dispo))
+	return d
+
+func _corps_depuis_params() -> Dictionary:
+	seed(graine)
+	var b: Dictionary = base_corps.duplicate(true)
+	var t := _resoudre_type()
+	b["type"] = t
+	b["classe"] = _resoudre_classe(t)
+	b["diametre"] = _resoudre_diametre(t)
+	match t:
+		"station":
+			b["atmosphere"] = "aucune (intérieur pressurisé)"
+			b["environnement"] = "Espace"
+			if bool(b.get("habitee", false)):
+				b["population"] = str(MAUtils.pick(["200 habitants", "2 000 habitants", "20 000 habitants", "100 000 habitants", "1 million d'habitants"]))
+		"planétoïde":
+			b["atmosphere"] = "aucune" if randf() < 0.9 else "irrespirable (ténue)"
+			b["environnement"] = "Espace"
+			if bool(b.get("habitee", false)):
+				b["population"] = str(MAUtils.pick(["une vingtaine d'habitants", "200 habitants", "quelques centaines d'habitants", "2 000 habitants"]))
+			else:
+				b["population"] = "aucune"
+		"géante gazeuse":
+			b["atmosphere"] = "dense"
+			b["environnement"] = "Espace ; tempêtes permanentes dans la haute atmosphère"
+			b["habitee"] = false
+			b["population"] = "aucune"
+		"planète":
+			var at := str(b.get("atmosphere", ""))
+			if at == "dense" or at.begins_with("aucune"):
+				b["atmosphere"] = "respirable" if bool(b.get("habitee", false)) else "non-respirable"
+	return b
+
 func _definir_corps(b: Dictionary, g: int) -> void:
 	corps = b
 	graine = g
+	_noise.seed = g
+	_noise.frequency = 1.8
+	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	map = PlanetMap.generer(corps, graine)
 	corps["planet_map"] = map
 	rayon3d = clampf(PlanetMap.parse_diametre(corps.get("diametre", "10 K")), 0.5, 99.0) * 0.5
+	var t := str(corps.get("type", "planète"))
+	mode_rendu = "csg_boxes" if t == "station" else ("potato" if t == "planétoïde" else "sphere")
 	_max_r = 1.0
 	_idx_par_case.clear()
 	_dirs_sites.clear()
@@ -116,7 +225,7 @@ func _definir_corps(b: Dictionary, g: int) -> void:
 		var c: Vector2i = map["cells"][i]
 		_idx_par_case[c] = i
 		_max_r = maxf(_max_r, PlanetMap.hex_centre(c, s).length())
-	_construire_sphere()
+	_construire_corps()
 	_placer_marqueurs()
 	_apply_camera()
 	_maj_ui()
@@ -163,6 +272,38 @@ static func _arrondir_hex(qf: float, rf: float) -> Vector2i:
 		r = -q - s
 	return Vector2i(q, r)
 
+func _rayon_surface(dir: Vector3) -> float:
+	var d := dir.normalized()
+	if mode_rendu == "csg_boxes":
+		var best := 0.0
+		for p in _box_parts:
+			var t := _ray_box(d, p["c"], p["h"])
+			if t > best:
+				best = t
+		return best if best > 0.0 else rayon3d
+	if mode_rendu == "potato":
+		return rayon3d * (1.0 + _noise.get_noise_3dv(d * 3.0) * 0.3)
+	return rayon3d
+
+static func _ray_box(rd: Vector3, c: Vector3, h: Vector3) -> float:
+	var tmin := -1.0e9
+	var tmax := 1.0e9
+	for i in 3:
+		var dd := rd[i]
+		var cc := c[i]
+		var hh := h[i]
+		if absf(dd) < 1e-6:
+			if absf(cc) > hh:
+				return -1.0
+		else:
+			var t1 := (cc - hh) / dd
+			var t2 := (cc + hh) / dd
+			tmin = maxf(tmin, minf(t1, t2))
+			tmax = minf(tmax, maxf(t1, t2))
+	if tmax < maxf(tmin, 0.0):
+		return -1.0
+	return tmax
+
 func _mat_site(col: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col
@@ -172,12 +313,61 @@ func _mat_site(col: Color) -> StandardMaterial3D:
 	m.roughness = 0.6
 	return m
 
-func _construire_sphere() -> void:
+func _construire_corps() -> void:
 	for ch in body_pivot.get_children():
 		body_pivot.remove_child(ch)
 		ch.queue_free()
 	mesh_inst = null
 	coque_atmo = null
+	_box_parts.clear()
+	if mode_rendu == "csg_boxes":
+		_construire_station()
+		return
+	_construire_sphere()
+	if str(corps.get("type", "planète")) == "planète" and str(corps.get("atmosphere", "")) == "respirable":
+		var sm2 := SphereMesh.new()
+		sm2.radius = rayon3d * 1.035
+		sm2.height = rayon3d * 2.07
+		sm2.radial_segments = 64
+		sm2.rings = 32
+		coque_atmo = MeshInstance3D.new()
+		coque_atmo.name = "Atmosphere"
+		coque_atmo.mesh = sm2
+		var m2 := StandardMaterial3D.new()
+		m2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m2.albedo_color = Color(0.45, 0.65, 1.0, 0.13)
+		m2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m2.cull_mode = BaseMaterial3D.CULL_DISABLED
+		coque_atmo.material_override = m2
+		body_pivot.add_child(coque_atmo)
+
+func _construire_station() -> void:
+	var r := rayon3d
+	var comb := CSGCombiner3D.new()
+	comb.name = "StationCSG"
+	comb.operation = CSGCombiner3D.OPERATION_UNION
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.49, 0.53, 0.63)
+	mat.metallic = 0.85
+	mat.roughness = 0.35
+	var defs := [
+		{"c": Vector3(0, 0, 0), "s": Vector3(1.6, 0.7, 1.0)},
+		{"c": Vector3(1.35, 0, 0), "s": Vector3(1.3, 0.09, 0.55)},
+		{"c": Vector3(-1.35, 0, 0), "s": Vector3(1.3, 0.09, 0.55)},
+		{"c": Vector3(0, 0.62, 0), "s": Vector3(0.45, 0.85, 0.45)},
+		{"c": Vector3(0, -0.45, 0.55), "s": Vector3(0.95, 0.22, 0.22)},
+		{"c": Vector3(0.3, 1.1, 0), "s": Vector3(0.16, 0.5, 0.16)},
+	]
+	for d in defs:
+		var box := CSGBox3D.new()
+		box.size = d["s"] * r
+		box.position = d["c"] * r
+		box.material_override = mat
+		comb.add_child(box)
+		_box_parts.append({"c": d["c"] * r, "h": d["s"] * r * 0.5})
+	body_pivot.add_child(comb)
+
+func _construire_sphere() -> void:
 	var type := str(corps.get("type", "planète"))
 	var sm := SphereMesh.new()
 	sm.radius = rayon3d
@@ -186,15 +376,27 @@ func _construire_sphere() -> void:
 	sm.rings = 64
 	var arr := sm.get_mesh_arrays()
 	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
 	var cols := PackedColorArray()
 	cols.resize(verts.size())
 	var envs: Array = map["envs"]
 	for i in verts.size():
-		var idx := _case_depuis_dir(verts[i].normalized())
+		var d := verts[i].normalized()
+		if mode_rendu == "potato":
+			var n := _noise.get_noise_3dv(d * 3.0)
+			verts[i] = d * rayon3d * (1.0 + n * 0.3)
+			normals[i] = verts[i].normalized()
+		var idx := _case_depuis_dir(d)
 		if idx >= 0 and idx < envs.size():
-			cols[i] = PlanetMap.couleur_case(str(envs[idx]))
+			var col: Color = PlanetMap.couleur_case(str(envs[idx]))
+			if mode_rendu == "potato":
+				var v := 0.8 + 0.4 * _noise.get_noise_3dv(d * 6.0 + Vector3(13.7, 7.1, 3.3))
+				col = Color(clampf(col.r * v, 0.0, 1.0), clampf(col.g * v, 0.0, 1.0), clampf(col.b * v, 0.0, 1.0))
+			cols[i] = col
 		else:
 			cols[i] = Color(0.5, 0.5, 0.55)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = normals
 	arr[Mesh.ARRAY_COLOR] = cols
 	var am := ArrayMesh.new()
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
@@ -214,22 +416,6 @@ func _construire_sphere() -> void:
 		mat.albedo_color = Color(1.0, 0.85, 0.5)
 	mesh_inst.material_override = mat
 	body_pivot.add_child(mesh_inst)
-	if type == "planète" and str(corps.get("atmosphere", "")) == "respirable":
-		var sm2 := SphereMesh.new()
-		sm2.radius = rayon3d * 1.035
-		sm2.height = rayon3d * 2.07
-		sm2.radial_segments = 64
-		sm2.rings = 32
-		coque_atmo = MeshInstance3D.new()
-		coque_atmo.name = "Atmosphere"
-		coque_atmo.mesh = sm2
-		var m2 := StandardMaterial3D.new()
-		m2.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m2.albedo_color = Color(0.45, 0.65, 1.0, 0.13)
-		m2.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m2.cull_mode = BaseMaterial3D.CULL_DISABLED
-		coque_atmo.material_override = m2
-		body_pivot.add_child(coque_atmo)
 
 func _placer_marqueurs() -> void:
 	selected_poi = -1
@@ -239,7 +425,7 @@ func _placer_marqueurs() -> void:
 		var i := int(idx)
 		var dir := _dir_case(i)
 		_dirs_sites[i] = dir
-		var pos := dir * rayon3d * 1.012
+		var pos := dir * (_rayon_surface(dir) + rayon3d * 0.02)
 		var up := Vector3(1, 0, 0) if absf(dir.y) > 0.99 else Vector3(0, 1, 0)
 		var mk := Node3D.new()
 		mk.name = "POI_" + t
@@ -314,6 +500,7 @@ func _maj_ui() -> void:
 		return
 	title_label.text = "Corps céleste 3D — %s" % str(corps.get("nom", "?"))
 	seed_label.text = "Graine : %d · coordonnées %s · %d cases · rayon 3D : %s" % [graine, str(map.get("coord", "?")), int(map.get("cases", 0)), MAUtils.fmt_num(rayon3d)]
+	params_label.text = "Résolu : %s · classe %s · diamètre %s · rendu : %s" % [str(corps.get("type", "?")), str(corps.get("classe", "?")), str(corps.get("diametre", "?")), str(RENDU_TXT.get(mode_rendu, mode_rendu))]
 	var cles := ["type", "classe", "diametre", "atmosphere", "environnement", "temperature", "gravite", "eau", "habitee", "population", "niveau_techno", "gouvernement", "commerce", "cours", "astroport", "securite", "systeme_orbital", "couleur", "description"]
 	var lignes: Array = []
 	for k in cles:
@@ -331,6 +518,18 @@ func _maj_ui() -> void:
 		parts.append("%s %s ×%d" % [str(GLYPHES.get(k, "?")), str(k), int(counts[k])])
 	legend_label.text = "Points d'intérêt : " + (", ".join(parts) if not parts.is_empty() else "aucun")
 	poi_label.text = "Cliquez sur un marqueur pour afficher ses caractéristiques."
+
+func _ligne_param(vb: VBoxContainer, texte: String, opt: OptionButton) -> void:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 6)
+	vb.add_child(hb)
+	var l := Label.new()
+	l.text = texte
+	l.custom_minimum_size = Vector2(76, 0)
+	l.add_theme_font_size_override("font_size", 13)
+	hb.add_child(l)
+	opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(opt)
 
 func _build_ui() -> void:
 	ui = CanvasLayer.new()
@@ -368,6 +567,44 @@ func _build_ui() -> void:
 	seed_label.add_theme_font_size_override("font_size", 12)
 	seed_label.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
 	vb.add_child(seed_label)
+	var pp := PanelContainer.new()
+	pp.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	pp.position = Vector2(500, 12)
+	ui.add_child(pp)
+	var pv := VBoxContainer.new()
+	pv.add_theme_constant_override("separation", 4)
+	pp.add_child(pv)
+	var pt := Label.new()
+	pt.text = "Paramètres du corps (aléatoire = tiré au sort à chaque génération)"
+	pt.add_theme_font_size_override("font_size", 13)
+	pt.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
+	pt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pt.custom_minimum_size = Vector2(330, 0)
+	pv.add_child(pt)
+	opt_type = OptionButton.new()
+	opt_type.add_item("aléatoire")
+	for t in TYPES_CORPS:
+		opt_type.add_item(t)
+	opt_type.item_selected.connect(_on_type_changed)
+	_ligne_param(pv, "Type", opt_type)
+	opt_classe = OptionButton.new()
+	opt_classe.add_item("aléatoire")
+	for c in CLASSES_TOUT:
+		opt_classe.add_item(c)
+	opt_classe.item_selected.connect(_on_param_changed)
+	_ligne_param(pv, "Classe", opt_classe)
+	opt_diam = OptionButton.new()
+	opt_diam.add_item("aléatoire")
+	opt_diam.item_selected.connect(_on_param_changed)
+	_ligne_param(pv, "Diamètre", opt_diam)
+	_rebuild_diam()
+	_rebuild_classe()
+	params_label = Label.new()
+	params_label.add_theme_font_size_override("font_size", 12)
+	params_label.add_theme_color_override("font_color", Color(0.7, 0.9, 0.8))
+	params_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	params_label.custom_minimum_size = Vector2(330, 0)
+	pv.add_child(params_label)
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 8)
 	hb.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -395,16 +632,67 @@ func _build_ui() -> void:
 	hint.add_theme_color_override("font_color", Color(0.7, 0.75, 0.85))
 	hb.add_child(hint)
 
+func _rebuild_diam() -> void:
+	var t := _type_selectionne()
+	opt_diam.clear()
+	opt_diam.add_item("aléatoire")
+	for d in _diams_type(t):
+		opt_diam.add_item(d)
+	opt_diam.select(0)
+
+func _rebuild_classe() -> void:
+	var t := _type_selectionne()
+	opt_classe.clear()
+	opt_classe.add_item("aléatoire")
+	for c in _classes_type(t):
+		opt_classe.add_item(c)
+	opt_classe.select(0)
+
+func _syncer_params_depuis_corps(b: Dictionary) -> void:
+	var t := str(b.get("type", "planète"))
+	var ti := 0
+	for i in opt_type.item_count:
+		if opt_type.get_item_text(i) == t:
+			ti = i
+	opt_type.select(ti)
+	_rebuild_diam()
+	_rebuild_classe()
+	var d := str(b.get("diametre", ""))
+	var di := 0
+	for i in opt_diam.item_count:
+		if opt_diam.get_item_text(i) == d:
+			di = i
+	opt_diam.select(di)
+	var c := str(b.get("classe", ""))
+	var ci := 0
+	for i in opt_classe.item_count:
+		if opt_classe.get_item_text(i) == c:
+			ci = i
+	opt_classe.select(ci)
+
+func _on_type_changed(_index: int) -> void:
+	_rebuild_diam()
+	_rebuild_classe()
+	_on_param_changed()
+
+func _on_param_changed(_index: int = -1) -> void:
+	if base_corps.is_empty():
+		return
+	_definir_corps(_corps_depuis_params(), graine)
+
 func _on_retour() -> void:
 	get_tree().change_scene_to_file("res://main.tscn")
 
 func _on_nouvelle_graine() -> void:
-	_definir_corps(corps, randi())
+	graine = randi()
+	_definir_corps(_corps_depuis_params(), graine)
 
 func _on_choix_corps(index: int) -> void:
 	var sys := FixedSystems.exxalia()
 	if index >= 0 and index < sys.corps.size():
-		_definir_corps(sys.corps[index], graine)
+		base_corps = sys.corps[index]
+		_syncer_params_depuis_corps(base_corps)
+		_on_param_changed()
 
 func _orbit(dx: float, dy: float) -> void:
 	yaw += dx
