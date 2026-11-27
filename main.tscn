@@ -11,11 +11,22 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_main")
 
+[node name="TopBar" type="HBoxContainer" parent="." unique_id=738947115]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+grow_horizontal = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
 [node name="HSplit" type="HSplitContainer" parent="." unique_id=1086465181]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_top = 32.0
 grow_horizontal = 2
 grow_vertical = 2
 split_offsets = PackedInt32Array(-360)
@@ -23,46 +34,42 @@ split_offset = -360
 
 [node name="RightVBox" type="VBoxContainer" parent="HSplit" unique_id=358238205]
 layout_mode = 2
+size_flags_horizontal = 3
 
-[node name="TopBar" type="HBoxContainer" parent="HSplit/RightVBox" unique_id=738947115]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 8
-
-[node name="Tabs" type="TabContainer" parent="HSplit/RightVBox/TopBar" unique_id=693298599]
+[node name="Tabs" type="TabContainer" parent="HSplit/RightVBox" unique_id=693298599]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
 current_tab = 0
 
-[node name="TabGalaxie" type="Control" parent="HSplit/RightVBox/TopBar/Tabs" unique_id=1046330976]
+[node name="TabGalaxie" type="Control" parent="HSplit/RightVBox/Tabs" unique_id=1046330976]
 layout_mode = 2
 metadata/_tab_index = 0
 
-[node name="TabSysteme" type="Control" parent="HSplit/RightVBox/TopBar/Tabs" unique_id=1641602498]
+[node name="TabSysteme" type="Control" parent="HSplit/RightVBox/Tabs" unique_id=1641602498]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 1
 
-[node name="TabExplorer" type="Control" parent="HSplit/RightVBox/TopBar/Tabs" unique_id=37791331]
+[node name="TabExplorer" type="Control" parent="HSplit/RightVBox/Tabs" unique_id=37791331]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 2
 
-[node name="TabEquipage" type="Control" parent="HSplit/RightVBox/TopBar/Tabs" unique_id=1352252322]
+[node name="TabEquipage" type="Control" parent="HSplit/RightVBox/Tabs" unique_id=1352252322]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 3
 
-[node name="TabVaisseau" type="Control" parent="HSplit/RightVBox/TopBar/Tabs" unique_id=954161746]
+[node name="TabVaisseau" type="Control" parent="HSplit/RightVBox/Tabs" unique_id=954161746]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 4
 
 [node name="JournalPanel" type="PanelContainer" parent="HSplit" unique_id=1910000001]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(360, 0)
+custom_minimum_size = Vector2(160, 0)
 layout_mode = 2
 
 [node name="JournalVBox" type="VBoxContainer" parent="HSplit/JournalPanel" unique_id=1910000002]
@@ -72,9 +79,9 @@ theme_override_constants/separation = 6
 
 [node name="JournalHeader" type="Label" parent="HSplit/JournalPanel/JournalVBox" unique_id=1910000003]
 layout_mode = 2
-text = "Journal de bord"
-theme_override_font_sizes/font_size = 15
 theme_override_colors/font_color = Color(1, 0.85, 0.45, 1)
+theme_override_font_sizes/font_size = 15
+text = "Journal de bord"
 
 [node name="JournalScroll" type="ScrollContainer" parent="HSplit/JournalPanel/JournalVBox" unique_id=1910000004]
 unique_name_in_owner = true
