@@ -83,9 +83,10 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-current_tab = 0
+current_tab = 2
 
 [node name="TabGalaxie" type="Control" parent="HSplit/RightVBox/Tabs" unique_id=1046330976]
+visible = false
 layout_mode = 2
 metadata/_tab_index = 0
 
@@ -180,81 +181,75 @@ visible = false
 layout_mode = 2
 metadata/_tab_index = 1
 
-[node name="HubSlotSys" type="Control" parent="HSplit/RightVBox/Tabs/TabSysteme"]
+[node name="HubSlotSys" type="Control" parent="HSplit/RightVBox/Tabs/TabSysteme" unique_id=1591677943]
 unique_name_in_owner = true
-layout_mode = 3
+layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="SidePanel1" type="PanelContainer" parent="HSplit/RightVBox/Tabs/TabSysteme"]
+[node name="SidePanel1" type="PanelContainer" parent="HSplit/RightVBox/Tabs/TabSysteme" unique_id=513858155]
 unique_name_in_owner = true
-layout_mode = 3
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-anchor_top = 0.0
-anchor_bottom = 0.0
-offset_left = -388.0
-offset_top = 8.0
-offset_right = -8.0
-offset_bottom = 8.0
 custom_minimum_size = Vector2(380, 0)
+layout_mode = 1
+offset_right = 380.0
+offset_bottom = 577.0
 
-[node name="SysSide1" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabSysteme/SidePanel1"]
+[node name="SysSide1" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabSysteme/SidePanel1" unique_id=1969155608]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="SidePanel2" type="PanelContainer" parent="HSplit/RightVBox/Tabs/TabSysteme"]
+[node name="SidePanel2" type="PanelContainer" parent="HSplit/RightVBox/Tabs/TabSysteme" unique_id=2019556128]
 unique_name_in_owner = true
-layout_mode = 3
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 1
 anchors_preset = 3
 anchor_left = 1.0
-anchor_right = 1.0
 anchor_top = 1.0
+anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -388.0
-offset_top = -8.0
-offset_right = -8.0
-offset_bottom = -8.0
-custom_minimum_size = Vector2(380, 0)
+offset_left = -380.0
+offset_top = -196.0
+grow_horizontal = 0
+grow_vertical = 0
 
-[node name="SysSide2" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabSysteme/SidePanel2"]
+[node name="SysSide2" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabSysteme/SidePanel2" unique_id=106092930]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 6
 
 [node name="TabLocale" type="Control" parent="HSplit/RightVBox/Tabs" unique_id=37791331]
-visible = false
 layout_mode = 2
 metadata/_tab_index = 2
 
-[node name="HubSlotLoc" type="Control" parent="HSplit/RightVBox/Tabs/TabLocale"]
+[node name="HubSlotLoc" type="Control" parent="HSplit/RightVBox/Tabs/TabLocale" unique_id=2045664027]
 unique_name_in_owner = true
-layout_mode = 3
+layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Side2Panel" type="PanelContainer" parent="HSplit/RightVBox/Tabs/TabLocale"]
+[node name="Side2Panel" type="PanelContainer" parent="HSplit/RightVBox/Tabs/TabLocale" unique_id=1678795321]
 unique_name_in_owner = true
-layout_mode = 3
+custom_minimum_size = Vector2(380, 0)
+layout_mode = 1
+anchors_preset = 11
 anchor_left = 1.0
 anchor_right = 1.0
-anchor_top = 0.0
 anchor_bottom = 1.0
 offset_left = -388.0
-offset_top = 8.0
+offset_top = 577.0
 offset_right = -8.0
 offset_bottom = -8.0
-custom_minimum_size = Vector2(380, 0)
+grow_horizontal = 0
+grow_vertical = 2
 
-[node name="Side2" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabLocale/Side2Panel"]
+[node name="Side2" type="VBoxContainer" parent="HSplit/RightVBox/Tabs/TabLocale/Side2Panel" unique_id=868066907]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 6
