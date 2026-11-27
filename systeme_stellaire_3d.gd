@@ -733,14 +733,24 @@ func _clic_gal(from: Vector3, dir: Vector3) -> void:
 	_maj_ui()
 
 func _corps_le_plus_proche(dir: Vector3, depuis: Vector3) -> int:
+	if sys == null:
+		return -1
 	var best := -1
-	var bestdot := 0.985
+	var best_t := 1.0e9
 	var d0 := dir.normalized()
 	for i in sys.corps.size():
-		var d := (_pos_corps(sys.corps[i]) - depuis).normalized()
-		var dot := d0.dot(d)
-		if dot > bestdot:
-			bestdot = dot
+		var centre := _pos_corps(sys.corps[i])
+		var r := maxf(0.7, _rayon_corps_2d(sys.corps[i]) * 1.25)
+		var oc := depuis - centre
+		var b := oc.dot(d0)
+		var disc := b * b - (oc.dot(oc) - r * r)
+		if disc <= 0.0:
+			continue
+		var t := -b - sqrt(disc)
+		if t < 0.0:
+			t = 0.0
+		if t < best_t:
+			best_t = t
 			best = i
 	return best
 
