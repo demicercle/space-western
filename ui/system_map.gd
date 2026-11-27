@@ -210,6 +210,11 @@ func _on_body_deselected() -> void:
 	select_body(null)
 
 func select_body(body: Variant) -> void:
+	if body != null and sys != null:
+		for c in sys.corps:
+			if str(c.get("nom", "?")) == str(body.get("nom", "?")):
+				body = c
+				break
 	selected_body = body
 	canvas.selected_body = body
 	canvas.queue_redraw()
