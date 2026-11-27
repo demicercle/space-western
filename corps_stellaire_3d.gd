@@ -3,6 +3,7 @@ extends Node3D
 
 signal poi_selected(info: String)
 
+const ECHELLE_KM := 1.0
 const GLYPHES := {
 	"Astroport": "▲", "Mégalopole": "■", "Ville": "■", "Village": "□", "Colonie": "▫",
 	"Crique": "◇", "Ruines": "✕", "Décharge": "▽", "Champ de bataille": "✖", "Épave": "◔",
@@ -143,7 +144,7 @@ func _definir_corps(b: Dictionary, g: int) -> void:
 	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	map = PlanetMap.generer(corps, graine)
 	corps["planet_map"] = map
-	rayon3d = clampf(PlanetMap.parse_diametre(corps.get("diametre", "10 K")), 0.5, 99.0) * 0.5
+	rayon3d = clampf(PlanetMap.parse_diametre(corps.get("diametre", "10 K")), 0.5, 99.0) * 0.5 * ECHELLE_KM
 	var t := str(corps.get("type", "planète"))
 	mode_rendu = "csg_boxes" if t == "station" else ("potato" if t == "planétoïde" else "sphere")
 	_max_r = 1.0
