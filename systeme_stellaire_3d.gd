@@ -22,6 +22,7 @@ var cible := Vector3.ZERO
 var rayon_systeme := 96.0
 var marker_nodes: Array = []
 var torus_selection: MeshInstance3D = null
+var anneaux: Array = []
 var vaisseau_node: Node3D = null
 var system_root: Node3D
 var orbit: Node3D
@@ -103,6 +104,7 @@ func _definir_systeme(s: Variant) -> void:
 		system_root.remove_child(ch)
 		ch.queue_free()
 	marker_nodes.clear()
+	vaisseau_node = null
 	if corps3d != null:
 		remove_child(corps3d)
 		corps3d.queue_free()
@@ -166,8 +168,11 @@ func _anneau(r: float, col: Color, segments: int) -> MeshInstance3D:
 		var a1 := TAU * float(i + 1) / float(segments)
 		pts.append(Vector3(cos(a0) * r, 0.0, sin(a0) * r))
 		pts.append(Vector3(cos(a1) * r, 0.0, sin(a1) * r))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = pts
 	var am := ArrayMesh.new()
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, [pts])
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arr)
 	var mi := MeshInstance3D.new()
 	mi.mesh = am
 	var mat := StandardMaterial3D.new()
@@ -178,10 +183,15 @@ func _anneau(r: float, col: Color, segments: int) -> MeshInstance3D:
 	return mi
 
 func _construire_anneaux() -> void:
+	anneaux.clear()
 	for c in sys.corps:
-		system_root.add_child(_anneau(float(c["orbite"]) * ECHELLE_US, Color(1, 1, 1, 0.12), 96))
+		var a1 := _anneau(float(c["orbite"]) * ECHELLE_US, Color(1, 1, 1, 0.12), 96)
+		system_root.add_child(a1)
+		anneaux.append(a1)
 	if sys.ceinture != null:
-		system_root.add_child(_anneau(float(sys.ceinture["orbite"]) * ECHELLE_US, Color(0.8, 0.75, 0.6, 0.5), 128))
+		var a2 := _anneau(float(sys.ceinture["orbite"]) * ECHELLE_US, Color(0.8, 0.75, 0.6, 0.5), 128)
+		system_root.add_child(a2)
+		anneaux.append(a2)
 
 func _rayon_corps_2d(c: Dictionary) -> float:
 	return RAYON_CORPS.get(str(c.get("type", "planète")), 1.3)
