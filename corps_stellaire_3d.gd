@@ -606,7 +606,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				drag_dist = 0.0
 				drag_actif = false
 			else:
-				if not drag_actif and clic_gauche_pos.x >= 0.0:
+				if clic_gauche_pos.x >= 0.0 and (mb.position - clic_gauche_pos).length() < SEUIL_DRAG_PX:
 					_clic_souris(mb.position)
 				clic_gauche_pos = Vector2(-1, -1)
 				get_viewport().set_input_as_handled()
