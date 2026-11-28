@@ -289,7 +289,10 @@ func _on_annuler_itineraire() -> void:
 	_update_system_tab()
 
 func _on_corps_clique_3d(body: Dictionary) -> void:
-	system_map.select_body(body)
+	if body.is_empty():
+		system_map.select_body(null)
+	else:
+		system_map.select_body(body)
 	_maj_side_panel2()
 
 func _on_poi_clique_3d(info: String) -> void:

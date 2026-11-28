@@ -10,6 +10,7 @@ const ECHELLE_ORBITE_US := 2.0
 const RAYON_ETOILE := 2.2
 const MARGE_ORBITE_MIN_US := 1.0
 const DECALAGE_LABEL_2D := Vector2(0, -18)
+const SEUIL_DRAG_PX := 6.0
 const TAILLE_POLICE_LABEL_2D := 14
 const RAYON_MAX_CORPS_AFFICHE := 8.0
 const TAILLE_CELL := 1.5
@@ -43,6 +44,9 @@ var gal_vaisseau: Node3D = null
 var gal_vaisseau_label: Label = null
 var gal_vaisseau_label_e: Dictionary = {}
 var souris_pos := Vector2(-1, -1)
+var clic_gauche_pos := Vector2(-1, -1)
+var drag_dist := 0.0
+var drag_actif := false
 var gal_sel: MeshInstance3D = null
 var gal_dest: MeshInstance3D = null
 var case_sel := Vector2i(-1, -1)
@@ -967,13 +971,31 @@ func _process(delta: float) -> void:
 	_apply_camera()
 	_maj_labels_2d(_calculer_hover())
 
+func _deselectionner() -> void:
+	if mode == "galactique":
+		case_sel = Vector2i(-1, -1)
+		_maj_pos_gal()
+		case_selectionnee.emit(case_sel)
+		_maj_ui()
+	elif mode == "systeme":
+		corps_selectionne = {}
+		if torus_selection != null:
+			torus_selection.visible = false
+		corps_clique.emit(corps_selectionne)
+		_maj_ui()
+	elif corps3d != null and is_instance_valid(corps3d):
+		corps3d.selectionner_poi(-1)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
 		souris_pos = mm.position
 		if corps3d != null and is_instance_valid(corps3d):
 			corps3d.souris_pos = mm.position
-		if mm.button_mask & MOUSE_BUTTON_MASK_RIGHT != 0:
+		if mm.button_mask & MOUSE_BUTTON_MASK_LEFT != 0:
+			drag_dist += mm.relative.length()
+			if drag_dist >= SEUIL_DRAG_PX:
+				drag_actif = true
 			_orbit(-mm.relative.x * 0.005, -mm.relative.y * 0.005)
 			get_viewport().set_input_as_handled()
 		_maj_hover(mm.position)
@@ -982,15 +1004,25 @@ func _unhandled_input(event: InputEvent) -> void:
 		souris_pos = mb.position
 		if corps3d != null and is_instance_valid(corps3d):
 			corps3d.souris_pos = mb.position
-		if mb.pressed:
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				clic_gauche_pos = mb.position
+				drag_dist = 0.0
+				drag_actif = false
+			else:
+				if not drag_actif and clic_gauche_pos.x >= 0.0:
+					_clic_souris(mb.position)
+				clic_gauche_pos = Vector2(-1, -1)
+				get_viewport().set_input_as_handled()
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+			_deselectionner()
+			get_viewport().set_input_as_handled()
+		elif mb.pressed:
 			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 				_zoom(0.88)
 				get_viewport().set_input_as_handled()
 			elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 				_zoom(1.14)
-				get_viewport().set_input_as_handled()
-			elif mb.button_index == MOUSE_BUTTON_LEFT:
-				_clic_souris(mb.position)
 				get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		var k := event as InputEventKey
