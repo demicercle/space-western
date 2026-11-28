@@ -29,6 +29,9 @@ func open_popup(p_mode: String, p_nom: String, p_unite: String, p_prix_unitaire:
 	popup_centered()
 	_update_price()
 
+func _ready() -> void:
+	visible = false
+
 func _filtre(t: String) -> String:
 	var clean := ""
 	for ch in t:

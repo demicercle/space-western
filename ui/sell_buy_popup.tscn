@@ -1,68 +1,70 @@
-[gd_scene load_steps=2 format=3 uid="uid://feupicjhzkoh4"]
+[gd_scene format=3 uid="uid://bjgtwal8gdsqd"]
 
 [ext_resource type="Script" uid="uid://bktmsd05j3l48" path="res://ui/sell_buy_popup.gd" id="1_popup"]
 
-[node name="SellBuyPopup" type="Window"]
-script = ExtResource("1_popup")
+[node name="SellBuyPopup" type="Window" unique_id=1403442614]
+oversampling_override = 1.0
 title = "Quantité"
-size = Vector2i(320, 200)
-min_size = Vector2i(256, 180)
-visible = false
-unresizable = true
+position = Vector2i(0, 36)
+size = Vector2i(320, 180)
 transient = true
+unresizable = true
+min_size = Vector2i(256, 180)
+script = ExtResource("1_popup")
 
-[node name="Contenu" type="VBoxContainer" parent="."]
+[node name="Contenu" type="VBoxContainer" parent="." unique_id=1125382740]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_constants/separation = 8
 
-[node name="TexteLabel" type="Label" parent="Contenu"]
+[node name="TexteLabel" type="Label" parent="Contenu" unique_id=360979902]
 layout_mode = 2
 text = "Quantité"
 autowrap_mode = 2
 
-[node name="LigneQuantite" type="HBoxContainer" parent="Contenu"]
+[node name="LigneQuantite" type="HBoxContainer" parent="Contenu" unique_id=1245112114]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Slider" type="HSlider" parent="Contenu/LigneQuantite"]
+[node name="Slider" type="HSlider" parent="Contenu/LigneQuantite" unique_id=718671416]
 custom_minimum_size = Vector2(120, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 min_value = 1.0
 max_value = 999999.0
-step = 1.0
 value = 1.0
 
-[node name="QuantiteEdit" type="LineEdit" parent="Contenu/LigneQuantite"]
+[node name="QuantiteEdit" type="LineEdit" parent="Contenu/LigneQuantite" unique_id=2129409733]
 custom_minimum_size = Vector2(80, 0)
 layout_mode = 2
-placeholder_text = "quantité"
 text = "1"
+placeholder_text = "quantité"
 
-[node name="PrixLabel" type="Label" parent="Contenu"]
+[node name="PrixLabel" type="Label" parent="Contenu" unique_id=685319762]
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
 text = "prix : —"
 
-[node name="LigneBoutons" type="HBoxContainer" parent="Contenu"]
+[node name="LigneBoutons" type="HBoxContainer" parent="Contenu" unique_id=162413383]
 layout_mode = 2
 theme_override_constants/separation = 8
 alignment = 2
 
-[node name="AnnulerButton" type="Button" parent="Contenu/LigneBoutons"]
+[node name="AnnulerButton" type="Button" parent="Contenu/LigneBoutons" unique_id=1324494064]
 layout_mode = 2
 text = "Annuler"
 
-[node name="OkButton" type="Button" parent="Contenu/LigneBoutons"]
+[node name="OkButton" type="Button" parent="Contenu/LigneBoutons" unique_id=457561922]
 layout_mode = 2
 text = "OK"
 
-[connection signal="pressed" from="Contenu/LigneBoutons/OkButton" to="." method="_on_ok_pressed"]
-[connection signal="pressed" from="Contenu/LigneBoutons/AnnulerButton" to="." method="_on_annuler_pressed"]
 [connection signal="close_requested" from="." to="." method="_on_annuler_pressed"]
 [connection signal="value_changed" from="Contenu/LigneQuantite/Slider" to="." method="_on_slider_changed"]
 [connection signal="text_changed" from="Contenu/LigneQuantite/QuantiteEdit" to="." method="_on_edit_changed"]
+[connection signal="pressed" from="Contenu/LigneBoutons/AnnulerButton" to="." method="_on_annuler_pressed"]
+[connection signal="pressed" from="Contenu/LigneBoutons/OkButton" to="." method="_on_ok_pressed"]

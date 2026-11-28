@@ -829,13 +829,13 @@ func _on_buy(it: Dictionary) -> void:
 		var prix_kg0 := float(prix_u) / (ShopTables.place_de(nom0) * 1000.0)
 		pending_buy = it
 		sellbuy_mode = "achat"
-		sell_buy_popup.open_popup("achat", nom0, "kg", prix_kg0, kg_max0, "Prix : %s €/UC (1 UC = 1 000 kg). Max abordable : %s kg." % [MAUtils.fmt_int(prix_u), MAUtils.fmt_int(kg_max0)])
+		sell_buy_popup.open_popup("achat", nom0, "kg", prix_kg0, kg_max0, "")
 		return
 	pending_buy = it
 	sellbuy_mode = "achat"
 	var nom: String = str(it["nom"])
 	var u_max := int(floor(_buy_q_max(it)))
-	sell_buy_popup.open_popup("achat", nom, "u", float(prix_u), float(u_max), "Prix : %s €/u (1 unité pèse %s). Max abordable : %d unité(s)." % [MAUtils.fmt_int(prix_u), ShopTables.tonnage_txt(1.0, ShopTables.place_de(nom)), u_max])
+	sell_buy_popup.open_popup("achat", nom, "u", float(prix_u), float(u_max), "")
 
 func _do_buy(it: Variant, v: float) -> void:
 	var nom: String = str(it["nom"])
