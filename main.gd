@@ -98,15 +98,7 @@ var context_menu: PopupMenu
 var confirm_dialog: AcceptDialog
 var voyage_dialog: AcceptDialog
 var pending_voyage: Callable
-var sell_dialog: AcceptDialog
-var sell_slider: HSlider
-var sell_edit: LineEdit
-var sell_price_label: Label
 var pending_sell := ""
-var buy_dialog: AcceptDialog
-var buy_slider: HSlider
-var buy_edit: LineEdit
-var buy_price_label: Label
 var pending_buy: Variant = null
 var sell_buy_popup: SellBuyPopup
 var sellbuy_mode := ""
@@ -319,69 +311,10 @@ func _build_context_menu() -> void:
 	voyage_dialog.get_ok_button().text = "Oui"
 	voyage_dialog.add_cancel_button("Non")
 	voyage_dialog.confirmed.connect(_on_voyage_dialog_confirmed)
-	sell_dialog = AcceptDialog.new()
-	add_child(sell_dialog)
-	sell_dialog.title = "Vendre"
-	sell_dialog.get_ok_button().text = "OK"
-	sell_dialog.add_cancel_button("Annuler")
-	sell_dialog.unresizable = true
-	sell_dialog.min_size = Vector2i(256, 256)
-	sell_dialog.size = Vector2i(256, 256)
-	var sell_hb := HBoxContainer.new()
-	sell_hb.add_theme_constant_override("separation", 8)
-	sell_dialog.add_child(sell_hb)
-	sell_slider = HSlider.new()
-	sell_slider.min_value = 1.0
-	sell_slider.max_value = 999999.0
-	sell_slider.step = 1.0
-	sell_slider.custom_minimum_size = Vector2(160, 0)
-	sell_slider.size_flags_horizontal = SIZE_EXPAND_FILL
-	sell_hb.add_child(sell_slider)
-	sell_edit = LineEdit.new()
-	sell_edit.custom_minimum_size = Vector2(80, 0)
-	sell_edit.placeholder_text = "quantité"
-	sell_hb.add_child(sell_edit)
-	sell_price_label = Label.new()
-	sell_price_label.add_theme_font_size_override("font_size", 13)
-	sell_price_label.add_theme_color_override("font_color", Color(0.55, 0.95, 0.7))
-	sell_dialog.add_child(sell_price_label)
-	sell_slider.value_changed.connect(_on_sell_slider_changed)
-	sell_edit.text_changed.connect(_on_sell_edit_changed)
-	sell_dialog.confirmed.connect(_on_sell_dialog_confirmed)
-	sell_dialog.canceled.connect(func() -> void: pending_sell = "")
-	buy_dialog = AcceptDialog.new()
-	add_child(buy_dialog)
-	buy_dialog.title = "Acheter"
-	buy_dialog.get_ok_button().text = "OK"
-	buy_dialog.add_cancel_button("Annuler")
-	buy_dialog.unresizable = true
-	buy_dialog.min_size = Vector2i(256, 256)
-	buy_dialog.size = Vector2i(256, 256)
-	var buy_hb := HBoxContainer.new()
-	buy_hb.add_theme_constant_override("separation", 8)
-	buy_dialog.add_child(buy_hb)
-	buy_slider = HSlider.new()
-	buy_slider.min_value = 1.0
-	buy_slider.max_value = 999999.0
-	buy_slider.step = 1.0
-	buy_slider.custom_minimum_size = Vector2(160, 0)
-	buy_slider.size_flags_horizontal = SIZE_EXPAND_FILL
-	buy_hb.add_child(buy_slider)
-	buy_edit = LineEdit.new()
-	buy_edit.custom_minimum_size = Vector2(80, 0)
-	buy_edit.placeholder_text = "quantité"
-	buy_hb.add_child(buy_edit)
-	buy_price_label = Label.new()
-	buy_price_label.add_theme_font_size_override("font_size", 13)
-	buy_price_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.45))
-	buy_dialog.add_child(buy_price_label)
-	buy_slider.value_changed.connect(_on_buy_slider_changed)
-	buy_edit.text_changed.connect(_on_buy_edit_changed)
-	buy_dialog.confirmed.connect(_on_buy_dialog_confirmed)
-	buy_dialog.canceled.connect(func() -> void: pending_buy = null)
-	sell_buy_popup = SellBuyPopup.new()
+	sell_buy_popup = load("res://ui/sell_buy_popup.tscn").instantiate()
 	add_child(sell_buy_popup)
 	sell_buy_popup.confirmed_quantity.connect(_on_sellbuy_confirmed)
+	sell_buy_popup.canceled.connect(_on_sellbuy_canceled)
 
 func _ask_voyage_confirm(text: String, action: Callable) -> void:
 	pending_voyage = action
@@ -881,20 +814,6 @@ func _buy_q(it: Variant, v: float) -> float:
 		return minf(v, kg_max) / (ShopTables.place_de(str(it["nom"])) * 1000.0)
 	return floor(minf(v, q_max))
 
-func _update_buy_price() -> void:
-	var it: Variant = pending_buy
-	if it == null:
-		buy_price_label.text = ""
-		return
-	var prix_u := float(ShopTables.prix_achat(it, cours_actuel()))
-	var v := buy_slider.value
-	var cost := int(round(prix_u * _buy_q(it, v)))
-	var nom: String = str(it["nom"])
-	var prix_txt := "%s €/u" % MAUtils.fmt_num(prix_u)
-	if ShopTables.est_marchandise(nom):
-		prix_txt = "%s €/kg" % MAUtils.fmt_num(prix_u / (ShopTables.place_de(nom) * 1000.0))
-	buy_price_label.text = "prix d'achat: %s ; total : %s €" % [prix_txt, MAUtils.fmt_int(cost)]
-
 func _on_buy(it: Dictionary) -> void:
 	if not peut_commercer():
 		shop_panel.set_message("Commerce indisponible ici : %s." % raison_commerce())
@@ -913,31 +832,10 @@ func _on_buy(it: Dictionary) -> void:
 		sell_buy_popup.open_popup("achat", nom0, "kg", prix_kg0, kg_max0, "Prix : %s €/UC (1 UC = 1 000 kg). Max abordable : %s kg." % [MAUtils.fmt_int(prix_u), MAUtils.fmt_int(kg_max0)])
 		return
 	pending_buy = it
+	sellbuy_mode = "achat"
 	var nom: String = str(it["nom"])
-	var q_max := _buy_q_max(it)
-	var v_max := 1.0
-	if ShopTables.est_marchandise(nom):
-		var kg_max := q_max * ShopTables.place_de(nom) * 1000.0
-		buy_dialog.dialog_text = "Indiquer la quantité à acheter : %s — en kg (1 UC = 1 000 kg). Prix : %s €/UC. Max abordable : %s kg." % [ShopTables.nom_affiche(nom), MAUtils.fmt_int(prix_u), MAUtils.fmt_int(kg_max)]
-		v_max = minf(kg_max, 999999.0)
-	else:
-		var u_max := int(floor(q_max))
-		buy_dialog.dialog_text = "Indiquer la quantité à acheter : %s — en unités (1 unité pèse %s). Prix : %s €/u. Max abordable : %d unité(s)." % [ShopTables.nom_affiche(nom), ShopTables.tonnage_txt(1.0, ShopTables.place_de(nom)), MAUtils.fmt_int(prix_u), u_max]
-		v_max = minf(float(u_max), 999999.0)
-	buy_slider.min_value = 1.0
-	buy_slider.max_value = maxf(1.0, v_max)
-	buy_slider.step = 1.0
-	buy_slider.value = 1.0
-	buy_edit.text = "1"
-	buy_dialog.popup_centered()
-	_update_buy_price()
-
-func _on_buy_dialog_confirmed() -> void:
-	var it: Variant = pending_buy
-	pending_buy = null
-	if it == null:
-		return
-	_do_buy(it, buy_slider.value)
+	var u_max := int(floor(_buy_q_max(it)))
+	sell_buy_popup.open_popup("achat", nom, "u", float(prix_u), float(u_max), "Prix : %s €/u (1 unité pèse %s). Max abordable : %d unité(s)." % [MAUtils.fmt_int(prix_u), ShopTables.tonnage_txt(1.0, ShopTables.place_de(nom)), u_max])
 
 func _do_buy(it: Variant, v: float) -> void:
 	var nom: String = str(it["nom"])
@@ -989,22 +887,9 @@ func _on_sell(nom: String) -> void:
 		sell_buy_popup.open_popup("vente", nom, "kg", prix_kg, kg_max, "En soute : %s kg · prix de vente : %s €/UC." % [MAUtils.fmt_int(kg_max), MAUtils.fmt_int(prix)])
 		return
 	pending_sell = nom
+	sellbuy_mode = "vente"
 	var q: float = float(ship.cargaison[nom])
-	var v_max := 1.0
-	if ShopTables.est_marchandise(nom):
-		var kg_max := q * ShopTables.place_de(nom) * 1000.0
-		sell_dialog.dialog_text = "Indiquer la quantité à vendre : %s — en kg. En soute : %s kg · prix de vente : %s €/UC." % [ShopTables.nom_affiche(nom), MAUtils.fmt_int(kg_max), MAUtils.fmt_int(prix)]
-		v_max = minf(kg_max, 999999.0)
-	else:
-		sell_dialog.dialog_text = "Indiquer la quantité à vendre : %s — en unités. En soute : %s · prix de vente : %s €/u." % [ShopTables.nom_affiche(nom), MAUtils.fmt_num(q), MAUtils.fmt_int(prix)]
-		v_max = minf(q, 999999.0)
-	sell_slider.min_value = 1.0
-	sell_slider.max_value = maxf(1.0, v_max)
-	sell_slider.step = 1.0
-	sell_slider.value = 1.0
-	sell_edit.text = "1"
-	sell_dialog.popup_centered()
-	_update_sell_price()
+	sell_buy_popup.open_popup("vente", nom, "u", float(prix), q, "En soute : %s · prix de vente : %s €/u." % [MAUtils.fmt_num(q), MAUtils.fmt_int(prix)])
 
 func _sell_q_sold(nom: String, v: float) -> float:
 	if not ship.cargaison.has(nom):
@@ -1014,71 +899,6 @@ func _sell_q_sold(nom: String, v: float) -> float:
 		var kg_max := q * ShopTables.place_de(nom) * 1000.0
 		return minf(v, kg_max) / (ShopTables.place_de(nom) * 1000.0)
 	return floor(minf(v, q))
-
-func _filtre_digits(edit: LineEdit, t: String) -> void:
-	var clean := ""
-	for ch in t:
-		if ch >= "0" and ch <= "9":
-			clean += ch
-	if clean.length() > 6:
-		clean = clean.substr(0, 6)
-	if clean != t:
-		edit.text = clean
-		edit.caret_column = clean.length()
-
-func _on_sell_slider_changed(v: float) -> void:
-	var t := str(int(v))
-	if sell_edit.text != t:
-		sell_edit.text = t
-	_update_sell_price()
-
-func _on_sell_edit_changed(t: String) -> void:
-	_filtre_digits(sell_edit, t)
-	var v := sell_edit.text.to_float()
-	if v < sell_slider.min_value:
-		v = sell_slider.min_value
-	if v > sell_slider.max_value:
-		v = sell_slider.max_value
-	if sell_slider.value != v:
-		sell_slider.value = v
-	_update_sell_price()
-
-func _on_buy_slider_changed(v: float) -> void:
-	var t := str(int(v))
-	if buy_edit.text != t:
-		buy_edit.text = t
-	_update_buy_price()
-
-func _on_buy_edit_changed(t: String) -> void:
-	_filtre_digits(buy_edit, t)
-	var v := buy_edit.text.to_float()
-	if v < buy_slider.min_value:
-		v = buy_slider.min_value
-	if v > buy_slider.max_value:
-		v = buy_slider.max_value
-	if buy_slider.value != v:
-		buy_slider.value = v
-	_update_buy_price()
-
-func _update_sell_price() -> void:
-	var nom := pending_sell
-	if nom == "" or not ship.cargaison.has(nom):
-		sell_price_label.text = ""
-		return
-	var prix := ship_panel.prix_vente_unit(nom)
-	var v := sell_slider.value
-	var gain := int(round(prix * _sell_q_sold(nom, v)))
-	var prix_txt := "%s €/u" % MAUtils.fmt_num(float(prix))
-	if ShopTables.est_marchandise(nom):
-		prix_txt = "%s €/kg" % MAUtils.fmt_num(float(prix) / (ShopTables.place_de(nom) * 1000.0))
-	sell_price_label.text = "prix de vente : %s ; total : %s €" % [prix_txt, MAUtils.fmt_int(gain)]
-
-func _on_sell_dialog_confirmed() -> void:
-	var nom := pending_sell
-	pending_sell = ""
-	if nom == "":
-		return
-	_do_sell(nom, sell_slider.value)
 
 func _do_sell(nom: String, v: float) -> void:
 	if not ship.cargaison.has(nom):
@@ -1107,6 +927,11 @@ func _do_sell(nom: String, v: float) -> void:
 		ship.cargaison.erase(nom)
 	ship_panel.set_message("Vendu : %s %s pour %s €." % [ShopTables.nom_affiche(nom), qtxt, MAUtils.fmt_int(gain)])
 	refresh_all()
+
+func _on_sellbuy_canceled() -> void:
+	pending_sell = ""
+	pending_buy = null
+	sellbuy_mode = ""
 
 func _on_sellbuy_confirmed(q: float) -> void:
 	var m := sellbuy_mode

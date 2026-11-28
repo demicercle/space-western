@@ -1,0 +1,68 @@
+[gd_scene load_steps=2 format=3 uid="uid://feupicjhzkoh4"]
+
+[ext_resource type="Script" uid="uid://bktmsd05j3l48" path="res://ui/sell_buy_popup.gd" id="1_popup"]
+
+[node name="SellBuyPopup" type="Window"]
+script = ExtResource("1_popup")
+title = "Quantité"
+size = Vector2i(320, 200)
+min_size = Vector2i(256, 180)
+visible = false
+unresizable = true
+transient = true
+
+[node name="Contenu" type="VBoxContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 8
+
+[node name="TexteLabel" type="Label" parent="Contenu"]
+layout_mode = 2
+text = "Quantité"
+autowrap_mode = 2
+
+[node name="LigneQuantite" type="HBoxContainer" parent="Contenu"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Slider" type="HSlider" parent="Contenu/LigneQuantite"]
+custom_minimum_size = Vector2(120, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 1.0
+max_value = 999999.0
+step = 1.0
+value = 1.0
+
+[node name="QuantiteEdit" type="LineEdit" parent="Contenu/LigneQuantite"]
+custom_minimum_size = Vector2(80, 0)
+layout_mode = 2
+placeholder_text = "quantité"
+text = "1"
+
+[node name="PrixLabel" type="Label" parent="Contenu"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "prix : —"
+
+[node name="LigneBoutons" type="HBoxContainer" parent="Contenu"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 2
+
+[node name="AnnulerButton" type="Button" parent="Contenu/LigneBoutons"]
+layout_mode = 2
+text = "Annuler"
+
+[node name="OkButton" type="Button" parent="Contenu/LigneBoutons"]
+layout_mode = 2
+text = "OK"
+
+[connection signal="pressed" from="Contenu/LigneBoutons/OkButton" to="." method="_on_ok_pressed"]
+[connection signal="pressed" from="Contenu/LigneBoutons/AnnulerButton" to="." method="_on_annuler_pressed"]
+[connection signal="close_requested" from="." to="." method="_on_annuler_pressed"]
+[connection signal="value_changed" from="Contenu/LigneQuantite/Slider" to="." method="_on_slider_changed"]
+[connection signal="text_changed" from="Contenu/LigneQuantite/QuantiteEdit" to="." method="_on_edit_changed"]
