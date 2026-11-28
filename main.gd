@@ -447,8 +447,21 @@ func _appliquer_champs(r: RefCounted, d: Dictionary) -> void:
 		if props.has(k) and props[k] != TYPE_NIL:
 			r.set(k, _convertir_valeur(d[k], props[k]))
 
+func _serialiser_scans() -> Dictionary:
+	var scans := {}
+	for key in systems_cache.keys():
+		var sys: StarSystem = systems_cache[key]
+		var corps_scans := {}
+		for c in sys.corps:
+			if c.has("scan"):
+				corps_scans[str(c.get("nom", ""))] = c["scan"]
+		if corps_scans.size() > 0:
+			scans[str(key)] = corps_scans
+	return scans
+
 func _sauvegarder_partie() -> void:
 	var data := {
+		"scans": _serialiser_scans(),
 		"partie": {
 			"game_seed": game_seed,
 			"current_pos": {"x": current_pos.x, "y": current_pos.y},
@@ -471,6 +484,19 @@ func _sauvegarder_partie() -> void:
 	if f != null:
 		f.store_string(JSON.stringify(data, "\t"))
 		f.close()
+
+func _restaurer_scans(scans: Dictionary) -> void:
+	for key in scans.keys():
+		var parts := str(key).split(",")
+		if parts.size() != 2:
+			continue
+		var cell := Vector2i(int(parts[0]), int(parts[1]))
+		var sys: StarSystem = current_system if cell == current_pos else get_system(cell)
+		var corps_scans: Dictionary = scans[key]
+		for c in sys.corps:
+			var nom := str(c.get("nom", ""))
+			if corps_scans.has(nom):
+				c["scan"] = corps_scans[nom]
 
 func _charger_partie() -> bool:
 	if not FileAccess.file_exists(SAVE_PATH):
@@ -513,6 +539,7 @@ func _charger_partie() -> bool:
 				break
 	current_system = get_system(current_pos)
 	systems_cache.clear()
+	_restaurer_scans(data.get("scans", {}))
 	char_tokens.clear()
 	for c in characters:
 		make_token(c)
