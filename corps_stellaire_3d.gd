@@ -4,6 +4,8 @@ extends Node3D
 signal poi_selected(info: String)
 
 const ECHELLE_KM := 1.0
+const DECALAGE_LABEL_2D := Vector2(0, -18)
+const TAILLE_POLICE_LABEL_2D := 14
 const GLYPHES := {
 	"Astroport": "▲", "Mégalopole": "■", "Ville": "■", "Village": "□", "Colonie": "▫",
 	"Crique": "◇", "Ruines": "✕", "Décharge": "▽", "Champ de bataille": "✖", "Épave": "◔",
@@ -31,6 +33,7 @@ var _idx_par_case := {}
 var _dirs_sites := {}
 var _noise := FastNoiseLite.new()
 var _box_parts: Array = []
+var labels_2d: Array = []
 
 var body_pivot: Node3D
 var mesh_inst: MeshInstance3D
@@ -392,16 +395,9 @@ func _placer_marqueurs() -> void:
 				mi.mesh = b
 		mi.material_override = _mat_site(col)
 		mk.add_child(mi)
-		var lb := Label3D.new()
-		lb.text = "%s %s" % [str(GLYPHES.get(t, "?")), t]
-		lb.position = Vector3(0, g * 0.9, g * 0.6)
-		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lb.pixel_size = 0.004
-		lb.font_size = 64
-		lb.modulate = Color(1.0, 0.95, 0.6)
-		lb.outline_size = 10
-		lb.outline_modulate = Color(0, 0, 0, 0.85)
-		mk.add_child(lb)
+		var lb := _ajouter_label_2d("%s %s" % [str(GLYPHES.get(t, "?")), t], mk, Vector3(0, g * 0.9, g * 0.6), Color(1.0, 0.95, 0.6))
+		lb.add_theme_constant_override("outline_size", 4)
+		lb.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 		body_pivot.add_child(mk)
 
 func _poi_depuis_direction(dir: Vector3) -> int:
@@ -480,10 +476,44 @@ func _clic_souris(pos: Vector2) -> void:
 	var to := from + cam.project_ray_normal(pos) * (dist_f * rayon3d * 4.0)
 	selectionner_poi(_poi_depuis_direction((to - from).normalized()))
 
+func _ajouter_label_2d(texte: String, cible: Node3D, decal: Vector3, col: Color) -> Label:
+	var lb := Label.new()
+	lb.text = texte
+	lb.modulate = col
+	lb.add_theme_font_size_override("font_size", TAILLE_POLICE_LABEL_2D)
+	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cible.add_child(lb)
+	labels_2d.append({"label": lb, "cible": cible, "decal": decal})
+	return lb
+
+func _maj_labels_2d() -> void:
+	var c3d := get_viewport().get_camera_3d()
+	if c3d == null and cam != null:
+		c3d = cam
+	if c3d == null:
+		return
+	var restants: Array = []
+	for e in labels_2d:
+		var lb = e["label"]
+		if not is_instance_valid(lb):
+			continue
+		restants.append(e)
+		var cible = e["cible"]
+		if not is_instance_valid(cible) or not cible.is_visible_in_tree():
+			lb.visible = false
+			continue
+		var monde: Vector3 = cible.to_global(e["decal"])
+		if c3d.is_position_behind(monde):
+			lb.visible = false
+		else:
+			lb.visible = true
+			lb.position = c3d.unproject_position(monde) + DECALAGE_LABEL_2D
+
 func _process(delta: float) -> void:
 	if auto_rotate and body_pivot != null:
 		body_pivot.rotation.y += delta * 0.1
 	_apply_camera()
+	_maj_labels_2d()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:

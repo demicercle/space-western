@@ -9,6 +9,8 @@ const ECHELLE_US := 2.0
 const ECHELLE_ORBITE_US := 2.0
 const RAYON_ETOILE := 2.2
 const MARGE_ORBITE_MIN_US := 1.0
+const DECALAGE_LABEL_2D := Vector2(0, -18)
+const TAILLE_POLICE_LABEL_2D := 14
 const RAYON_MAX_CORPS_AFFICHE := 8.0
 const TAILLE_CELL := 1.5
 const N_CARTE := 40
@@ -38,7 +40,7 @@ var torus_selection: MeshInstance3D = null
 var vaisseau_node: Node3D = null
 var gal_root: Node3D
 var gal_vaisseau: Node3D = null
-var gal_vaisseau_label: Label3D = null
+var gal_vaisseau_label: Label = null
 var gal_sel: MeshInstance3D = null
 var gal_dest: MeshInstance3D = null
 var case_sel := Vector2i(-1, -1)
@@ -58,6 +60,7 @@ var graine_externe := -1
 var corps_externe: Variant = null
 var corps_externe_nom := ""
 var _sync_key := ""
+var labels_2d: Array = []
 
 @onready var ui: CanvasLayer = %UI
 @onready var title_label: Label = %TitleLabel
@@ -279,14 +282,7 @@ func _construire_etoile() -> void:
 	m2.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mi2.material_override = m2
 	system_root.add_child(mi2)
-	var lb := Label3D.new()
-	lb.text = "%s (%s, %s)" % [str(sys.nom), str(sys.etoile), str(sys.diam_etoile)]
-	lb.position = Vector3(0, RAYON_ETOILE * 1.8, 0)
-	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lb.pixel_size = 0.01
-	lb.font_size = 64
-	lb.modulate = Color(1, 0.95, 0.8)
-	system_root.add_child(lb)
+	_ajouter_label_2d("%s (%s, %s)" % [str(sys.nom), str(sys.etoile), str(sys.diam_etoile)], system_root, Vector3(0, RAYON_ETOILE * 1.8, 0), Color(1, 0.95, 0.8))
 
 func _anneau(r: float, col: Color, segments: int) -> MeshInstance3D:
 	var pts := PackedVector3Array()
@@ -366,14 +362,7 @@ func _construire_corps() -> void:
 		mat.roughness = 0.8
 		mi.material_override = mat
 		node.add_child(mi)
-		var lb := Label3D.new()
-		lb.text = "%s (orbite %s US)" % [str(c.get("nom", "?")), MAUtils.fmt_num(float(c["orbite"]))]
-		lb.position = Vector3(0, br + 0.8, 0)
-		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lb.pixel_size = 0.008
-		lb.font_size = 64
-		lb.modulate = Color(0.9, 0.92, 0.98, 0.95)
-		node.add_child(lb)
+		_ajouter_label_2d("%s (orbite %s US)" % [str(c.get("nom", "?")), MAUtils.fmt_num(float(c["orbite"]))], node, Vector3(0, br + 0.8, 0), Color(0.9, 0.92, 0.98, 0.95))
 		system_root.add_child(node)
 		marker_nodes.append(node)
 	torus_selection = MeshInstance3D.new()
@@ -419,14 +408,7 @@ func _construire_vaisseau() -> void:
 		mat.emission_energy_multiplier = 1.2
 		mi.material_override = mat
 		vaisseau_node.add_child(mi)
-	var lb := Label3D.new()
-	lb.text = "Vaisseau (%s US)" % MAUtils.fmt_num(Nav3D.vaisseau_orbite)
-	lb.position = Vector3(0, 1.2, 0)
-	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lb.pixel_size = 0.008
-	lb.font_size = 64
-	lb.modulate = Color(1.0, 0.45, 0.4)
-	vaisseau_node.add_child(lb)
+	_ajouter_label_2d("Vaisseau (%s US)" % MAUtils.fmt_num(Nav3D.vaisseau_orbite), vaisseau_node, Vector3(0, 1.2, 0), Color(1.0, 0.45, 0.4))
 	system_root.add_child(vaisseau_node)
 	if Nav3D.vaisseau_body != null and sys.corps.has(Nav3D.vaisseau_body):
 		var idx: int = sys.corps.find(Nav3D.vaisseau_body)
@@ -626,32 +608,11 @@ func _construire_galaxie() -> void:
 	gm.material_override = gm_mat
 	gal_root.add_child(gm)
 	for s in GalaxyData.NAMED_SYSTEMS:
-		var lb := Label3D.new()
-		lb.text = str(s["nom"])
-		lb.position = _cell_pos(int(s["col"]), int(s["row"])) + Vector3(0, 0.8, 0)
-		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lb.pixel_size = 0.006
-		lb.font_size = 64
-		lb.modulate = Color(1, 0.92, 0.65, 0.95)
-		gal_root.add_child(lb)
+		_ajouter_label_2d(str(s["nom"]), gal_root, _cell_pos(int(s["col"]), int(s["row"])) + Vector3(0, 0.8, 0), Color(1, 0.92, 0.65, 0.95))
 	for col in range(1, N_CARTE + 1):
-		var lb := Label3D.new()
-		lb.text = GalaxyData.letter_symbol(col)
-		lb.position = _cell_pos(col, 0) + Vector3(0, 0.8, -TAILLE_CELL * 1.2)
-		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lb.pixel_size = 0.006
-		lb.font_size = 48
-		lb.modulate = Color(0.75, 0.8, 0.9, 0.9)
-		gal_root.add_child(lb)
+		_ajouter_label_2d(GalaxyData.letter_symbol(col), gal_root, _cell_pos(col, 0) + Vector3(0, 0.8, -TAILLE_CELL * 1.2), Color(0.75, 0.8, 0.9, 0.9))
 	for row in range(0, N_CARTE):
-		var lb := Label3D.new()
-		lb.text = str(row)
-		lb.position = _cell_pos(1, row) + Vector3(-TAILLE_CELL * 1.2, 0.8, 0)
-		lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lb.pixel_size = 0.006
-		lb.font_size = 48
-		lb.modulate = Color(0.75, 0.8, 0.9, 0.9)
-		gal_root.add_child(lb)
+		_ajouter_label_2d(str(row), gal_root, _cell_pos(1, row) + Vector3(-TAILLE_CELL * 1.2, 0.8, 0), Color(0.75, 0.8, 0.9, 0.9))
 	gal_vaisseau = Node3D.new()
 	gal_vaisseau.name = "VaisseauGal"
 	var vcol := Color(1.0, 0.25, 0.2)
@@ -666,13 +627,7 @@ func _construire_galaxie() -> void:
 		m.albedo_color = vcol
 		mi.material_override = m
 		gal_vaisseau.add_child(mi)
-	gal_vaisseau_label = Label3D.new()
-	gal_vaisseau_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	gal_vaisseau_label.pixel_size = 0.006
-	gal_vaisseau_label.font_size = 64
-	gal_vaisseau_label.modulate = Color(1.0, 0.5, 0.45)
-	gal_vaisseau_label.position = Vector3(0, 1.0, 0)
-	gal_vaisseau.add_child(gal_vaisseau_label)
+	gal_vaisseau_label = _ajouter_label_2d("", gal_vaisseau, Vector3(0, 1.0, 0), Color(1.0, 0.5, 0.45))
 	gal_root.add_child(gal_vaisseau)
 	gal_sel = MeshInstance3D.new()
 	gal_sel.name = "CaseActuelle"
@@ -907,10 +862,44 @@ func _maj_ui() -> void:
 				lignes.append("[b]%s[/b] : %s" % [k, str(corps_selectionne[k])])
 		info_label.text = String.chr(10).join(lignes)
 
+func _ajouter_label_2d(texte: String, cible: Node3D, decal: Vector3, col: Color) -> Label:
+	var lb := Label.new()
+	lb.text = texte
+	lb.modulate = col
+	lb.add_theme_font_size_override("font_size", TAILLE_POLICE_LABEL_2D)
+	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cible.add_child(lb)
+	labels_2d.append({"label": lb, "cible": cible, "decal": decal})
+	return lb
+
+func _maj_labels_2d() -> void:
+	var c3d := get_viewport().get_camera_3d()
+	if c3d == null and cam != null:
+		c3d = cam
+	if c3d == null:
+		return
+	var restants: Array = []
+	for e in labels_2d:
+		var lb = e["label"]
+		if not is_instance_valid(lb):
+			continue
+		restants.append(e)
+		var cible = e["cible"]
+		if not is_instance_valid(cible) or not cible.is_visible_in_tree():
+			lb.visible = false
+			continue
+		var monde: Vector3 = cible.to_global(e["decal"])
+		if c3d.is_position_behind(monde):
+			lb.visible = false
+		else:
+			lb.visible = true
+			lb.position = c3d.unproject_position(monde) + DECALAGE_LABEL_2D
+
 func _process(delta: float) -> void:
 	if auto_rotate and system_root != null and mode != "galactique":
 		system_root.rotation.y += delta * 0.05
 	_apply_camera()
+	_maj_labels_2d()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
