@@ -396,6 +396,15 @@ func _placer_marqueurs() -> void:
 				mi.mesh = b
 		mi.material_override = _mat_site(col)
 		mk.add_child(mi)
+		var area := Area3D.new()
+		area.name = "ZonePOI"
+		area.set_meta("poi_idx", i)
+		var cs := CollisionShape3D.new()
+		var sh := SphereShape3D.new()
+		sh.radius = maxf(g * 1.5, 0.25)
+		cs.shape = sh
+		area.add_child(cs)
+		mk.add_child(area)
 		var lb := _ajouter_label_2d("%s %s" % [str(GLYPHES.get(t, "?")), t], mk, Vector3(0, g * 0.9, g * 0.6), Color(1.0, 0.95, 0.6), "poi:%d" % i)
 		lb.add_theme_constant_override("outline_size", 4)
 		lb.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
@@ -471,11 +480,19 @@ func _zoom(f: float) -> void:
 	_apply_camera()
 
 func _clic_souris(pos: Vector2) -> void:
-	if cam == null:
+	var c3d := get_viewport().get_camera_3d()
+	if c3d == null:
+		c3d = cam
+	if c3d == null:
 		return
-	var from := cam.project_ray_origin(pos)
-	var to := from + cam.project_ray_normal(pos) * (dist_f * rayon3d * 4.0)
-	selectionner_poi(_poi_depuis_direction((to - from).normalized()))
+	var from := c3d.project_ray_origin(pos)
+	var dir := c3d.project_ray_normal(pos)
+	var idx := _rayon_poi(from, dir)
+	if idx < 0 and body_pivot != null:
+		var p0 := body_pivot.to_local(from)
+		var p1 := body_pivot.to_local(from + dir * 100.0)
+		idx = _poi_depuis_direction((p1 - p0).normalized())
+	selectionner_poi(idx)
 
 func _ajouter_label_2d(texte: String, cible: Node3D, decal: Vector3, col: Color, cle: String) -> Label:
 	var lb := Label.new()
@@ -511,42 +528,37 @@ func _maj_labels_2d(cles: Array) -> void:
 			lb.visible = true
 			lb.position = c3d.unproject_position(monde) + DECALAGE_LABEL_2D
 
-func _touche_sphere_t(depuis: Vector3, dir: Vector3, centre: Vector3, r: float) -> float:
-	var d0 := dir.normalized()
-	var oc := depuis - centre
-	var b := oc.dot(d0)
-	var disc := b * b - (oc.dot(oc) - r * r)
-	if disc <= 0.0:
-		return -1.0
-	var t := -b - sqrt(disc)
-	if t < 0.0:
-		t = 0.0
-	return t
+func _rayon_poi(depuis: Vector3, dir: Vector3) -> int:
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(depuis, depuis + dir.normalized() * 1000.0)
+	q.collide_with_areas = true
+	q.collide_with_bodies = false
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return -1
+	var col = hit.get("collider")
+	var n = col
+	while n != null and n != self:
+		n = n.get_parent()
+	if n == self and col.has_meta("poi_idx"):
+		return int(col.get_meta("poi_idx"))
+	return -1
 
 func _calculer_hover() -> Array:
-	if cam == null or souris_pos.x < 0.0 or body_pivot == null:
+	var c3d := get_viewport().get_camera_3d()
+	if c3d == null:
+		c3d = cam
+	if c3d == null or souris_pos.x < 0.0 or body_pivot == null:
 		return []
-	var depuis := cam.project_ray_origin(souris_pos)
-	var dir := cam.project_ray_normal(souris_pos)
-	var best := -1
-	var best_dot := -1.0
-	var d0 := dir.normalized()
-	for idx in _dirs_sites.keys():
-		var d: Vector3 = _dirs_sites[idx]
-		var centre := body_pivot.to_global(d * (_rayon_surface(d) + rayon3d * 0.02))
-		var tt_site := str(map["sites"][idx])
-		var rr := maxf(0.15, float(TAILLE_SITE.get(tt_site, 0.07)) * rayon3d)
-		if _touche_sphere_t(depuis, dir, centre, rr) >= 0.0:
-			var dd := d0.dot((centre - depuis).normalized())
-			if dd > best_dot:
-				best_dot = dd
-				best = int(idx)
-	if best < 0:
+	var depuis := c3d.project_ray_origin(souris_pos)
+	var dir := c3d.project_ray_normal(souris_pos)
+	var idx := _rayon_poi(depuis, dir)
+	if idx < 0:
 		var p0 := body_pivot.to_local(depuis)
 		var p1 := body_pivot.to_local(depuis + dir * 100.0)
-		best = _poi_depuis_direction((p1 - p0).normalized())
-	if best >= 0:
-		return ["poi:%d" % best]
+		idx = _poi_depuis_direction((p1 - p0).normalized())
+	if idx >= 0:
+		return ["poi:%d" % idx]
 	return []
 
 func _process(delta: float) -> void:

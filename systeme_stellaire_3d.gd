@@ -731,13 +731,10 @@ static func _distance_ray_point(a: Vector3, b: Vector3, p: Vector3) -> float:
 	var t := clampf((p - a).dot(ab) / maxf(0.0001, ab.dot(ab)), 0.0, 1.0)
 	return (a + ab * t - p).length()
 
-func _poi_depuis_ray(dir: Vector3) -> int:
-	if corps3d == null or corps3d.body_pivot == null:
+func _poi_depuis_ray(depuis: Vector3, dir: Vector3) -> int:
+	if corps3d == null or not is_instance_valid(corps3d):
 		return -1
-	var bp := corps3d.body_pivot
-	var p0 := bp.to_local(cible)
-	var p1 := bp.to_local(cible + dir * 100.0)
-	return corps3d._poi_depuis_direction((p1 - p0).normalized())
+	return corps3d._rayon_poi(depuis, dir)
 
 func _on_poi_selected(info: String) -> void:
 	if _ui_on():
@@ -777,8 +774,8 @@ func _clic_souris(pos2: Vector2) -> void:
 	else:
 		var d := _distance_ray_point(from, from + dir * 2000.0, cible)
 		if d < rayon_affiche * 1.15:
-			if corps3d != null:
-				corps3d.selectionner_poi(_poi_depuis_ray(dir))
+			if corps3d != null and is_instance_valid(corps3d):
+				corps3d.selectionner_poi(_poi_depuis_ray(from, dir))
 		elif not (integre and mode_fixe == "corps"):
 			_on_vue("systeme")
 
