@@ -47,6 +47,7 @@ var souris_pos := Vector2(-1, -1)
 var clic_gauche_pos := Vector2(-1, -1)
 var drag_dist := 0.0
 var drag_actif := false
+var bouton_gauche_maintenu := false
 var gal_sel: MeshInstance3D = null
 var gal_dest: MeshInstance3D = null
 var case_sel := Vector2i(-1, -1)
@@ -930,7 +931,9 @@ func _cell_depuis_rayon(depuis: Vector3, dir: Vector3) -> Vector2i:
 	return Vector2i(col, row)
 
 func _calculer_hover() -> Array:
-	if cam == null or souris_pos.x < 0.0:
+	if cam == null or bouton_gauche_maintenu:
+		return []
+	if souris_pos.x < 0.0:
 		return []
 	var depuis := cam.project_ray_origin(souris_pos)
 	var dir := cam.project_ray_normal(souris_pos)
@@ -998,7 +1001,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				drag_actif = true
 			_orbit(-mm.relative.x * 0.005, -mm.relative.y * 0.005)
 			get_viewport().set_input_as_handled()
-		_maj_hover(mm.position)
+			hover_label.visible = false
+		elif not bouton_gauche_maintenu:
+			_maj_hover(mm.position)
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		souris_pos = mb.position
@@ -1006,10 +1011,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			corps3d.souris_pos = mb.position
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
+				bouton_gauche_maintenu = true
 				clic_gauche_pos = mb.position
 				drag_dist = 0.0
 				drag_actif = false
 			else:
+				bouton_gauche_maintenu = false
 				if clic_gauche_pos.x >= 0.0 and (mb.position - clic_gauche_pos).length() < SEUIL_DRAG_PX:
 					_clic_souris(mb.position)
 				clic_gauche_pos = Vector2(-1, -1)

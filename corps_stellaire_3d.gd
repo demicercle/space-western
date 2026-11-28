@@ -51,6 +51,7 @@ var poi_survol := -1
 var clic_gauche_pos := Vector2(-1, -1)
 var drag_dist := 0.0
 var drag_actif := false
+var bouton_gauche_maintenu := false
 
 @onready var ui: CanvasLayer = %UI
 @onready var title_label: Label = %TitleLabel
@@ -564,7 +565,7 @@ func _calculer_hover() -> Array:
 	var c3d := get_viewport().get_camera_3d()
 	if c3d == null:
 		c3d = cam
-	if c3d == null or body_pivot == null:
+	if c3d == null or body_pivot == null or bouton_gauche_maintenu:
 		return []
 	if poi_survol >= 0:
 		return ["poi:%d" % poi_survol]
@@ -602,10 +603,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		souris_pos = mb.position
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
+				bouton_gauche_maintenu = true
 				clic_gauche_pos = mb.position
 				drag_dist = 0.0
 				drag_actif = false
 			else:
+				bouton_gauche_maintenu = false
 				if clic_gauche_pos.x >= 0.0 and (mb.position - clic_gauche_pos).length() < SEUIL_DRAG_PX:
 					_clic_souris(mb.position)
 				clic_gauche_pos = Vector2(-1, -1)
