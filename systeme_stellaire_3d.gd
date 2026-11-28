@@ -5,7 +5,7 @@ signal case_selectionnee(cell: Vector2i)
 signal corps_clique(body: Dictionary)
 signal poi_clique(info: String)
 
-const ECHELLE_US := 2.0
+const ECHELLE_US := 1.0
 const ECHELLE_ORBITE_US := 2.0
 const RAYON_ETOILE := 2.2
 const MARGE_ORBITE_MIN_US := 1.0
