@@ -1015,12 +1015,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				clic_gauche_pos = mb.position
 				drag_dist = 0.0
 				drag_actif = false
+				if corps3d != null and is_instance_valid(corps3d):
+					corps3d.bouton_gauche_maintenu = true
 			else:
 				bouton_gauche_maintenu = false
 				if clic_gauche_pos.x >= 0.0 and (mb.position - clic_gauche_pos).length() < SEUIL_DRAG_PX:
 					_clic_souris(mb.position)
 				clic_gauche_pos = Vector2(-1, -1)
 				get_viewport().set_input_as_handled()
+				if corps3d != null and is_instance_valid(corps3d):
+					corps3d.bouton_gauche_maintenu = bouton_gauche_maintenu
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			_deselectionner()
 			get_viewport().set_input_as_handled()
