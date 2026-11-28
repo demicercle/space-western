@@ -110,6 +110,7 @@ const PREFS_PATH := "user://prefs.cfg"
 const SAVE_PATH := "user://save.json"
 const PAUSE_ROTATION_AUTO := 10
 const PAUSE_OUVRIR_DOSSIER := 11
+const PAUSE_QUITTER := 12
 
 static func post_name_static(i: int) -> String:
 	if i < POSTS.size():
@@ -336,7 +337,8 @@ func _on_voyage_dialog_confirmed() -> void:
 func _build_pause_menu() -> void:
 	pause_menu = PopupMenu.new()
 	add_child(pause_menu)
-	pause_menu.add_item("Sauvegarder et quitter", 0)
+	pause_menu.add_item("Sauvegarder la partie", 0)
+	pause_menu.add_item("Quitter le jeu", PAUSE_QUITTER)
 	pause_menu.add_item("Relancer le jeu depuis le début", 1)
 	pause_menu.add_check_item("Plein écran", 2)
 	pause_menu.add_separator()
@@ -452,6 +454,8 @@ func _appliquer_champs(r: RefCounted, d: Dictionary) -> void:
 
 func _serialiser_scans() -> Dictionary:
 	var scans := {}
+	if current_system != null:
+		systems_cache["%d,%d" % [current_pos.x, current_pos.y]] = current_system
 	for key in systems_cache.keys():
 		var sys: StarSystem = systems_cache[key]
 		var corps_scans := {}
@@ -549,7 +553,6 @@ func _charger_partie() -> bool:
 				captain = c
 				break
 	current_system = get_system(current_pos)
-	systems_cache.clear()
 	_restaurer_scans(data.get("scans", {}))
 	char_tokens.clear()
 	for c in characters:
@@ -564,13 +567,6 @@ func _charger_partie() -> bool:
 	journal.text = str(data.get("journal", ""))
 	refresh_all()
 	return true
-
-func _sauvegarder_et_quitter() -> void:
-	var ok := _sauvegarder_partie()
-	if not ok:
-		_append_journal("[color=ff5544]Échec de l'écriture de la sauvegarde[/color]")
-	await get_tree().process_frame
-	get_tree().quit()
 
 func _effacer_sauvegarde() -> bool:
 	var ok := true
@@ -598,7 +594,13 @@ func _on_pause_id(id: int) -> void:
 			OS.shell_open(dossier)
 			msg_label.text = "Dossier utilisateur ouvert dans l'explorateur : %s (sauvegarde : %s)" % [dossier, SAVE_PATH]
 		0:
-			_sauvegarder_et_quitter()
+			if _sauvegarder_partie():
+				msg_label.text = "Partie sauvegardée : %s" % SAVE_PATH
+			else:
+				msg_label.text = "Échec de la sauvegarde (voir journal)."
+				_append_journal("[color=ff5544]Échec de l'écriture de la sauvegarde[/color]")
+		PAUSE_QUITTER:
+			get_tree().quit()
 		1:
 			_ask_voyage_confirm("Êtes-vous sûr ? Ceci effacera votre partie sauvegardée et relancera le jeu depuis le début.", _relancer_depuis_debut)
 		2:
