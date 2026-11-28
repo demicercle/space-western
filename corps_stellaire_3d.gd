@@ -46,6 +46,7 @@ var dist_f := 2.8
 var auto_rotate := true
 var selected_poi := -1
 var souris_pos := Vector2(-1, -1)
+var poi_survol := -1
 
 @onready var ui: CanvasLayer = %UI
 @onready var title_label: Label = %TitleLabel
@@ -65,6 +66,7 @@ func _conectar_ui() -> void:
 	rot_check.toggled.connect(func(on: bool) -> void: auto_rotate = on)
 
 func _ready() -> void:
+	get_viewport().physics_object_picking = true
 	_conectar_ui()
 	if not Nav3D.mode_integre:
 		_build_environment()
@@ -399,6 +401,9 @@ func _placer_marqueurs() -> void:
 		var area := Area3D.new()
 		area.name = "ZonePOI"
 		area.set_meta("poi_idx", i)
+		area.input_ray_pickable = true
+		area.mouse_entered.connect(_on_poi_survol_enter.bind(i))
+		area.mouse_exited.connect(_on_poi_survol_exit.bind(i))
 		var cs := CollisionShape3D.new()
 		var sh := SphereShape3D.new()
 		sh.radius = maxf(g * 1.5, 0.25)
@@ -528,6 +533,13 @@ func _maj_labels_2d(cles: Array) -> void:
 			lb.visible = true
 			lb.position = c3d.unproject_position(monde) + DECALAGE_LABEL_2D
 
+func _on_poi_survol_enter(idx: int) -> void:
+	poi_survol = idx
+
+func _on_poi_survol_exit(idx: int) -> void:
+	if poi_survol == idx:
+		poi_survol = -1
+
 func _rayon_poi(depuis: Vector3, dir: Vector3) -> int:
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(depuis, depuis + dir.normalized() * 1000.0)
@@ -548,7 +560,11 @@ func _calculer_hover() -> Array:
 	var c3d := get_viewport().get_camera_3d()
 	if c3d == null:
 		c3d = cam
-	if c3d == null or souris_pos.x < 0.0 or body_pivot == null:
+	if c3d == null or body_pivot == null:
+		return []
+	if poi_survol >= 0:
+		return ["poi:%d" % poi_survol]
+	if souris_pos.x < 0.0:
 		return []
 	var depuis := c3d.project_ray_origin(souris_pos)
 	var dir := c3d.project_ray_normal(souris_pos)

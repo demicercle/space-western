@@ -971,6 +971,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
 		souris_pos = mm.position
+		if corps3d != null and is_instance_valid(corps3d):
+			corps3d.souris_pos = mm.position
 		if mm.button_mask & MOUSE_BUTTON_MASK_RIGHT != 0:
 			_orbit(-mm.relative.x * 0.005, -mm.relative.y * 0.005)
 			get_viewport().set_input_as_handled()
@@ -978,6 +980,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		souris_pos = mb.position
+		if corps3d != null and is_instance_valid(corps3d):
+			corps3d.souris_pos = mb.position
 		if mb.pressed:
 			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 				_zoom(0.88)
