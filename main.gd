@@ -109,6 +109,7 @@ var prefs := ConfigFile.new()
 const PREFS_PATH := "user://prefs.cfg"
 const SAVE_PATH := "user://save.json"
 const PAUSE_ROTATION_AUTO := 10
+const PAUSE_OUVRIR_DOSSIER := 11
 
 static func post_name_static(i: int) -> String:
 	if i < POSTS.size():
@@ -349,6 +350,8 @@ func _build_pause_menu() -> void:
 	pause_menu.add_item("Exploration 3D : galactique / système / local (scène à part)", 9)
 	pause_menu.add_separator()
 	pause_menu.add_check_item("Rotation automatique (cartes 3D)", PAUSE_ROTATION_AUTO)
+	pause_menu.add_separator()
+	pause_menu.add_item("Ouvrir le dossier de sauvegarde", PAUSE_OUVRIR_DOSSIER)
 	pause_menu.id_pressed.connect(_on_pause_id)
 	_charger_prefs()
 
@@ -590,6 +593,10 @@ func _on_pause_id(id: int) -> void:
 		PAUSE_ROTATION_AUTO:
 			_appliquer_rotation_auto(pause_menu.is_item_checked(_index_pause_item(PAUSE_ROTATION_AUTO)))
 			_sauvegarder_prefs()
+		PAUSE_OUVRIR_DOSSIER:
+			var dossier := OS.get_user_data_dir()
+			OS.shell_open(dossier)
+			msg_label.text = "Dossier utilisateur ouvert dans l'explorateur : %s (sauvegarde : %s)" % [dossier, SAVE_PATH]
 		0:
 			_sauvegarder_et_quitter()
 		1:
