@@ -41,6 +41,8 @@ var vaisseau_node: Node3D = null
 var gal_root: Node3D
 var gal_vaisseau: Node3D = null
 var gal_vaisseau_label: Label = null
+var gal_vaisseau_label_e: Dictionary = {}
+var souris_pos := Vector2(-1, -1)
 var gal_sel: MeshInstance3D = null
 var gal_dest: MeshInstance3D = null
 var case_sel := Vector2i(-1, -1)
@@ -282,7 +284,7 @@ func _construire_etoile() -> void:
 	m2.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mi2.material_override = m2
 	system_root.add_child(mi2)
-	_ajouter_label_2d("%s (%s, %s)" % [str(sys.nom), str(sys.etoile), str(sys.diam_etoile)], system_root, Vector3(0, RAYON_ETOILE * 1.8, 0), Color(1, 0.95, 0.8))
+	_ajouter_label_2d("%s (%s, %s)" % [str(sys.nom), str(sys.etoile), str(sys.diam_etoile)], system_root, Vector3(0, RAYON_ETOILE * 1.8, 0), Color(1, 0.95, 0.8), "etoile")
 
 func _anneau(r: float, col: Color, segments: int) -> MeshInstance3D:
 	var pts := PackedVector3Array()
@@ -336,7 +338,8 @@ func _couleur_corps(c: Dictionary) -> Color:
 	return MAUtils.hex_color(SystemTables.COULEURS.get(str(c.get("couleur", "")), "#a8d8ea"))
 
 func _construire_corps() -> void:
-	for c in sys.corps:
+	for ci in sys.corps.size():
+		var c: Dictionary = sys.corps[ci]
 		var br := _rayon_corps_2d(c)
 		var node := Node3D.new()
 		node.name = "Corps_" + str(c.get("nom", "?"))
@@ -362,7 +365,7 @@ func _construire_corps() -> void:
 		mat.roughness = 0.8
 		mi.material_override = mat
 		node.add_child(mi)
-		_ajouter_label_2d("%s (orbite %s US)" % [str(c.get("nom", "?")), MAUtils.fmt_num(float(c["orbite"]))], node, Vector3(0, br + 0.8, 0), Color(0.9, 0.92, 0.98, 0.95))
+		_ajouter_label_2d("%s (orbite %s US)" % [str(c.get("nom", "?")), MAUtils.fmt_num(float(c["orbite"]))], node, Vector3(0, br + 0.8, 0), Color(0.9, 0.92, 0.98, 0.95), "corps:%d" % ci)
 		system_root.add_child(node)
 		marker_nodes.append(node)
 	torus_selection = MeshInstance3D.new()
@@ -408,7 +411,7 @@ func _construire_vaisseau() -> void:
 		mat.emission_energy_multiplier = 1.2
 		mi.material_override = mat
 		vaisseau_node.add_child(mi)
-	_ajouter_label_2d("Vaisseau (%s US)" % MAUtils.fmt_num(Nav3D.vaisseau_orbite), vaisseau_node, Vector3(0, 1.2, 0), Color(1.0, 0.45, 0.4))
+	_ajouter_label_2d("Vaisseau (%s US)" % MAUtils.fmt_num(Nav3D.vaisseau_orbite), vaisseau_node, Vector3(0, 1.2, 0), Color(1.0, 0.45, 0.4), "vaisseau")
 	system_root.add_child(vaisseau_node)
 	if Nav3D.vaisseau_body != null and sys.corps.has(Nav3D.vaisseau_body):
 		var idx: int = sys.corps.find(Nav3D.vaisseau_body)
@@ -608,11 +611,11 @@ func _construire_galaxie() -> void:
 	gm.material_override = gm_mat
 	gal_root.add_child(gm)
 	for s in GalaxyData.NAMED_SYSTEMS:
-		_ajouter_label_2d(str(s["nom"]), gal_root, _cell_pos(int(s["col"]), int(s["row"])) + Vector3(0, 0.8, 0), Color(1, 0.92, 0.65, 0.95))
+		_ajouter_label_2d(str(s["nom"]), gal_root, _cell_pos(int(s["col"]), int(s["row"])) + Vector3(0, 0.8, 0), Color(1, 0.92, 0.65, 0.95), "galcell:%d:%d" % [int(s["col"]), int(s["row"])])
 	for col in range(1, N_CARTE + 1):
-		_ajouter_label_2d(GalaxyData.letter_symbol(col), gal_root, _cell_pos(col, 0) + Vector3(0, 0.8, -TAILLE_CELL * 1.2), Color(0.75, 0.8, 0.9, 0.9))
+		_ajouter_label_2d(GalaxyData.letter_symbol(col), gal_root, _cell_pos(col, 0) + Vector3(0, 0.8, -TAILLE_CELL * 1.2), Color(0.75, 0.8, 0.9, 0.9), "col:%d" % col)
 	for row in range(0, N_CARTE):
-		_ajouter_label_2d(str(row), gal_root, _cell_pos(1, row) + Vector3(-TAILLE_CELL * 1.2, 0.8, 0), Color(0.75, 0.8, 0.9, 0.9))
+		_ajouter_label_2d(str(row), gal_root, _cell_pos(1, row) + Vector3(-TAILLE_CELL * 1.2, 0.8, 0), Color(0.75, 0.8, 0.9, 0.9), "row:%d" % row)
 	gal_vaisseau = Node3D.new()
 	gal_vaisseau.name = "VaisseauGal"
 	var vcol := Color(1.0, 0.25, 0.2)
@@ -627,7 +630,9 @@ func _construire_galaxie() -> void:
 		m.albedo_color = vcol
 		mi.material_override = m
 		gal_vaisseau.add_child(mi)
-	gal_vaisseau_label = _ajouter_label_2d("", gal_vaisseau, Vector3(0, 1.0, 0), Color(1.0, 0.5, 0.45))
+	gal_vaisseau_label = _ajouter_label_2d("", gal_vaisseau, Vector3(0, 1.0, 0), Color(1.0, 0.5, 0.45), "")
+	gal_vaisseau_label_e = labels_2d[labels_2d.size() - 1]
+	gal_vaisseau_label_e["cle"] = "galcell:%d:%d" % [pos.x, pos.y]
 	gal_root.add_child(gal_vaisseau)
 	gal_sel = MeshInstance3D.new()
 	gal_sel.name = "CaseActuelle"
@@ -662,6 +667,8 @@ func _maj_pos_gal() -> void:
 		gal_vaisseau.position = p
 	if gal_vaisseau_label != null:
 		gal_vaisseau_label.text = GalaxyData.coord_label(pos.x, pos.y)
+		if not gal_vaisseau_label_e.is_empty():
+			gal_vaisseau_label_e["cle"] = "galcell:%d:%d" % [pos.x, pos.y]
 	if gal_sel != null:
 		gal_sel.position = p + Vector3(0, 0.06, 0)
 	if gal_dest != null:
@@ -862,17 +869,18 @@ func _maj_ui() -> void:
 				lignes.append("[b]%s[/b] : %s" % [k, str(corps_selectionne[k])])
 		info_label.text = String.chr(10).join(lignes)
 
-func _ajouter_label_2d(texte: String, cible: Node3D, decal: Vector3, col: Color) -> Label:
+func _ajouter_label_2d(texte: String, cible: Node3D, decal: Vector3, col: Color, cle: String) -> Label:
 	var lb := Label.new()
 	lb.text = texte
 	lb.modulate = col
 	lb.add_theme_font_size_override("font_size", TAILLE_POLICE_LABEL_2D)
 	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lb.visible = false
 	cible.add_child(lb)
-	labels_2d.append({"label": lb, "cible": cible, "decal": decal})
+	labels_2d.append({"label": lb, "cible": cible, "decal": decal, "cle": cle})
 	return lb
 
-func _maj_labels_2d() -> void:
+func _maj_labels_2d(cles: Array) -> void:
 	var c3d := get_viewport().get_camera_3d()
 	if c3d == null and cam != null:
 		c3d = cam
@@ -885,7 +893,7 @@ func _maj_labels_2d() -> void:
 			continue
 		restants.append(e)
 		var cible = e["cible"]
-		if not is_instance_valid(cible) or not cible.is_visible_in_tree():
+		if not is_instance_valid(cible) or not cible.is_visible_in_tree() or not cles.has(e["cle"]):
 			lb.visible = false
 			continue
 		var monde: Vector3 = cible.to_global(e["decal"])
@@ -895,21 +903,84 @@ func _maj_labels_2d() -> void:
 			lb.visible = true
 			lb.position = c3d.unproject_position(monde) + DECALAGE_LABEL_2D
 
+func _touche_sphere_t(depuis: Vector3, dir: Vector3, centre: Vector3, r: float) -> float:
+	var d0 := dir.normalized()
+	var oc := depuis - centre
+	var b := oc.dot(d0)
+	var disc := b * b - (oc.dot(oc) - r * r)
+	if disc <= 0.0:
+		return -1.0
+	var t := -b - sqrt(disc)
+	if t < 0.0:
+		t = 0.0
+	return t
+
+func _cell_depuis_rayon(depuis: Vector3, dir: Vector3) -> Vector2i:
+	if absf(dir.y) < 0.0001:
+		return Vector2i(-1, -1)
+	var t := -depuis.y / dir.y
+	if t <= 0.0:
+		return Vector2i(-1, -1)
+	var p := depuis + dir * t
+	var col := int(round(p.x / TAILLE_CELL + 20.5))
+	var row := int(round(p.z / TAILLE_CELL + 19.5))
+	if col < 1 or col > N_CARTE or row < 0 or row >= N_CARTE:
+		return Vector2i(-1, -1)
+	return Vector2i(col, row)
+
+func _calculer_hover() -> Array:
+	if cam == null or souris_pos.x < 0.0:
+		return []
+	var depuis := cam.project_ray_origin(souris_pos)
+	var dir := cam.project_ray_normal(souris_pos)
+	if mode == "systeme":
+		var best_cle := ""
+		var best_dot := -1.0
+		var d0 := dir.normalized()
+		var c_star := system_root.to_global(Vector3.ZERO)
+		if _touche_sphere_t(depuis, dir, c_star, RAYON_ETOILE * 1.25) >= 0.0:
+			best_dot = d0.dot((c_star - depuis).normalized())
+			best_cle = "etoile"
+		for i in sys.corps.size():
+			var centre := _pos_corps_monde(sys.corps[i])
+			var rr := maxf(0.7, _rayon_corps_2d(sys.corps[i]) * 1.25)
+			if _touche_sphere_t(depuis, dir, centre, rr) >= 0.0:
+				var dd := d0.dot((centre - depuis).normalized())
+				if dd > best_dot:
+					best_dot = dd
+					best_cle = "corps:%d" % i
+		if vaisseau_node != null and is_instance_valid(vaisseau_node) and _touche_sphere_t(depuis, dir, vaisseau_node.global_position, 1.2) >= 0.0:
+			var dd := d0.dot((vaisseau_node.global_position - depuis).normalized())
+			if dd > best_dot:
+				best_dot = dd
+				best_cle = "vaisseau"
+		if best_cle != "":
+			return [best_cle]
+		return []
+	if mode == "galactique":
+		var cell := _cell_depuis_rayon(depuis, dir)
+		if cell.x < 0:
+			return []
+		return ["galcell:%d:%d" % [cell.x, cell.y], "col:%d" % cell.x, "row:%d" % cell.y]
+	return []
+
 func _process(delta: float) -> void:
 	if auto_rotate and system_root != null and mode != "galactique":
 		system_root.rotation.y += delta * 0.05
 	_apply_camera()
-	_maj_labels_2d()
+	_maj_labels_2d(_calculer_hover())
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
+		souris_pos = mm.position
 		if mm.button_mask & MOUSE_BUTTON_MASK_RIGHT != 0:
 			_orbit(-mm.relative.x * 0.005, -mm.relative.y * 0.005)
 			get_viewport().set_input_as_handled()
 		_maj_hover(mm.position)
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
+		souris_pos = mb.position
 		if mb.pressed:
 			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 				_zoom(0.88)

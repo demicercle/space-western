@@ -45,6 +45,7 @@ var pitch := 0.45
 var dist_f := 2.8
 var auto_rotate := true
 var selected_poi := -1
+var souris_pos := Vector2(-1, -1)
 
 @onready var ui: CanvasLayer = %UI
 @onready var title_label: Label = %TitleLabel
@@ -395,7 +396,7 @@ func _placer_marqueurs() -> void:
 				mi.mesh = b
 		mi.material_override = _mat_site(col)
 		mk.add_child(mi)
-		var lb := _ajouter_label_2d("%s %s" % [str(GLYPHES.get(t, "?")), t], mk, Vector3(0, g * 0.9, g * 0.6), Color(1.0, 0.95, 0.6))
+		var lb := _ajouter_label_2d("%s %s" % [str(GLYPHES.get(t, "?")), t], mk, Vector3(0, g * 0.9, g * 0.6), Color(1.0, 0.95, 0.6), "poi:%d" % i)
 		lb.add_theme_constant_override("outline_size", 4)
 		lb.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 		body_pivot.add_child(mk)
@@ -476,17 +477,18 @@ func _clic_souris(pos: Vector2) -> void:
 	var to := from + cam.project_ray_normal(pos) * (dist_f * rayon3d * 4.0)
 	selectionner_poi(_poi_depuis_direction((to - from).normalized()))
 
-func _ajouter_label_2d(texte: String, cible: Node3D, decal: Vector3, col: Color) -> Label:
+func _ajouter_label_2d(texte: String, cible: Node3D, decal: Vector3, col: Color, cle: String) -> Label:
 	var lb := Label.new()
 	lb.text = texte
 	lb.modulate = col
 	lb.add_theme_font_size_override("font_size", TAILLE_POLICE_LABEL_2D)
 	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lb.visible = false
 	cible.add_child(lb)
-	labels_2d.append({"label": lb, "cible": cible, "decal": decal})
+	labels_2d.append({"label": lb, "cible": cible, "decal": decal, "cle": cle})
 	return lb
 
-func _maj_labels_2d() -> void:
+func _maj_labels_2d(cles: Array) -> void:
 	var c3d := get_viewport().get_camera_3d()
 	if c3d == null and cam != null:
 		c3d = cam
@@ -499,7 +501,7 @@ func _maj_labels_2d() -> void:
 			continue
 		restants.append(e)
 		var cible = e["cible"]
-		if not is_instance_valid(cible) or not cible.is_visible_in_tree():
+		if not is_instance_valid(cible) or not cible.is_visible_in_tree() or not cles.has(e["cle"]):
 			lb.visible = false
 			continue
 		var monde: Vector3 = cible.to_global(e["decal"])
@@ -509,20 +511,60 @@ func _maj_labels_2d() -> void:
 			lb.visible = true
 			lb.position = c3d.unproject_position(monde) + DECALAGE_LABEL_2D
 
+func _touche_sphere_t(depuis: Vector3, dir: Vector3, centre: Vector3, r: float) -> float:
+	var d0 := dir.normalized()
+	var oc := depuis - centre
+	var b := oc.dot(d0)
+	var disc := b * b - (oc.dot(oc) - r * r)
+	if disc <= 0.0:
+		return -1.0
+	var t := -b - sqrt(disc)
+	if t < 0.0:
+		t = 0.0
+	return t
+
+func _calculer_hover() -> Array:
+	if cam == null or souris_pos.x < 0.0 or body_pivot == null:
+		return []
+	var depuis := cam.project_ray_origin(souris_pos)
+	var dir := cam.project_ray_normal(souris_pos)
+	var best := -1
+	var best_dot := -1.0
+	var d0 := dir.normalized()
+	for idx in _dirs_sites.keys():
+		var d: Vector3 = _dirs_sites[idx]
+		var centre := body_pivot.to_global(d * (_rayon_surface(d) + rayon3d * 0.02))
+		var tt_site := str(map["sites"][idx])
+		var rr := maxf(0.15, float(TAILLE_SITE.get(tt_site, 0.07)) * rayon3d)
+		if _touche_sphere_t(depuis, dir, centre, rr) >= 0.0:
+			var dd := d0.dot((centre - depuis).normalized())
+			if dd > best_dot:
+				best_dot = dd
+				best = int(idx)
+	if best < 0:
+		var p0 := body_pivot.to_local(depuis)
+		var p1 := body_pivot.to_local(depuis + dir * 100.0)
+		best = _poi_depuis_direction((p1 - p0).normalized())
+	if best >= 0:
+		return ["poi:%d" % best]
+	return []
+
 func _process(delta: float) -> void:
 	if auto_rotate and body_pivot != null:
 		body_pivot.rotation.y += delta * 0.1
 	_apply_camera()
-	_maj_labels_2d()
+	_maj_labels_2d(_calculer_hover())
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion
+		souris_pos = mm.position
 		if mm.button_mask & MOUSE_BUTTON_MASK_RIGHT != 0:
 			_orbit(-mm.relative.x * 0.005, -mm.relative.y * 0.005)
 			get_viewport().set_input_as_handled()
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
+		souris_pos = mb.position
 		if mb.pressed:
 			if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 				_zoom(0.88)
