@@ -45,6 +45,7 @@ var gal_vaisseau_label: Label = null
 var gal_vaisseau_label_e: Dictionary = {}
 var souris_pos := Vector2(-1, -1)
 var clic_gauche_pos := Vector2(-1, -1)
+var clic_en_cours := false
 var drag_dist := 0.0
 var drag_actif := false
 var bouton_gauche_maintenu := false
@@ -1014,6 +1015,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				bouton_gauche_maintenu = true
+				clic_en_cours = true
 				clic_gauche_pos = mb.position
 				drag_dist = 0.0
 				drag_actif = false
@@ -1021,8 +1023,9 @@ func _unhandled_input(event: InputEvent) -> void:
 					corps3d.bouton_gauche_maintenu = true
 			else:
 				bouton_gauche_maintenu = false
-				if clic_gauche_pos.x >= 0.0 and (mb.position - clic_gauche_pos).length() < SEUIL_DRAG_PX:
+				if clic_en_cours and (mb.position - clic_gauche_pos).length() < SEUIL_DRAG_PX:
 					_clic_souris(mb.position)
+				clic_en_cours = false
 				clic_gauche_pos = Vector2(-1, -1)
 				get_viewport().set_input_as_handled()
 				if corps3d != null and is_instance_valid(corps3d):

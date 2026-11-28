@@ -115,6 +115,7 @@ var panel_style: StyleBoxFlat
 var pause_menu: PopupMenu
 var prefs := ConfigFile.new()
 const PREFS_PATH := "user://prefs.cfg"
+const SAVE_PATH := "user://save.json"
 const PAUSE_ROTATION_AUTO := 10
 
 static func post_name_static(i: int) -> String:
@@ -130,7 +131,8 @@ func _ready() -> void:
 	_build_pause_menu()
 	pause_button.pressed.connect(_toggle_pause_menu)
 	_appliquer_rotation_auto(pause_menu.is_item_checked(_index_pause_item(PAUSE_ROTATION_AUTO)))
-	_start_game()
+	if not _charger_partie():
+		_start_game()
 
 func _setup_theme() -> void:
 	add_theme_color_override("font_color", Color(0.86, 0.89, 0.96))
@@ -400,7 +402,7 @@ func _on_voyage_dialog_confirmed() -> void:
 func _build_pause_menu() -> void:
 	pause_menu = PopupMenu.new()
 	add_child(pause_menu)
-	pause_menu.add_item("Quitter le jeu", 0)
+	pause_menu.add_item("Sauvegarder et quitter", 0)
 	pause_menu.add_item("Relancer le jeu depuis le début", 1)
 	pause_menu.add_check_item("Plein écran", 2)
 	pause_menu.add_separator()
@@ -469,12 +471,136 @@ func _sauvegarder_prefs() -> void:
 	prefs.set_value("affichage", "rotation_auto", pause_menu.is_item_checked(_index_pause_item(PAUSE_ROTATION_AUTO)))
 	prefs.save(PREFS_PATH)
 
+func _serialiser_ref(r: RefCounted) -> Dictionary:
+	var d := {}
+	for p in r.get_property_list():
+		if p.name != "script" and (p.usage & (PROPERTY_USAGE_STORAGE | PROPERTY_USAGE_SCRIPT_VARIABLE)) != 0:
+			d[p.name] = r.get(p.name)
+	return d
+
+func _serialiser_refs(arr: Array) -> Array:
+	var out := []
+	for r in arr:
+		out.append(_serialiser_ref(r))
+	return out
+
+func _convertir_valeur(v: Variant, type_cible: int) -> Variant:
+	match type_cible:
+		TYPE_INT:
+			if typeof(v) == TYPE_FLOAT:
+				return int(v)
+			if typeof(v) == TYPE_STRING:
+				return int(v)
+		TYPE_FLOAT:
+			if typeof(v) == TYPE_INT:
+				return float(v)
+			if typeof(v) == TYPE_STRING:
+				return float(v)
+		TYPE_BOOL:
+			if typeof(v) == TYPE_INT:
+				return v != 0
+			if typeof(v) == TYPE_FLOAT:
+				return v != 0.0
+		TYPE_STRING:
+			if typeof(v) != TYPE_STRING:
+				return str(v)
+	return v
+
+func _appliquer_champs(r: RefCounted, d: Dictionary) -> void:
+	var props := {}
+	for p in r.get_property_list():
+		props[p.name] = p.type
+	for k in d.keys():
+		if props.has(k) and props[k] != TYPE_NIL:
+			r.set(k, _convertir_valeur(d[k], props[k]))
+
+func _sauvegarder_partie() -> void:
+	var data := {
+		"partie": {
+			"game_seed": game_seed,
+			"current_pos": {"x": current_pos.x, "y": current_pos.y},
+			"destination": {"x": destination.x, "y": destination.y},
+			"distance": distance,
+			"credits": credits,
+			"jours_ecoules": jours_ecoules,
+			"heure_jour": heure_jour,
+			"articles_trouves": articles_trouves,
+			"ship_body_nom": str(ship_body.get("nom", "")) if ship_body != null else "",
+			"ship_orbite_us": ship_orbite_us,
+			"ship_angle": ship_angle,
+			"corps_recherche_nom": str(corps_recherche.get("nom", "")) if corps_recherche != null else "",
+		},
+		"vaisseau": _serialiser_ref(ship),
+		"equipage": {"personnages": _serialiser_refs(characters), "capitaine": (str(captain.prenom) + " " + str(captain.nom)) if captain != null else ""},
+		"journal": journal.text,
+	}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(data, "\t"))
+		f.close()
+
+func _charger_partie() -> bool:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return false
+	var f := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if f == null:
+		return false
+	var data = JSON.parse_string(f.get_as_text())
+	f.close()
+	if typeof(data) != TYPE_DICTIONARY:
+		return false
+	var p: Dictionary = data.get("partie", {})
+	game_seed = int(p.get("game_seed", 0))
+	var cp: Dictionary = p.get("current_pos", {"x": 5, "y": 21})
+	current_pos = Vector2i(int(cp.get("x", 5)), int(cp.get("y", 21)))
+	var dp: Dictionary = p.get("destination", {"x": -1, "y": -1})
+	destination = Vector2i(int(dp.get("x", -1)), int(dp.get("y", -1)))
+	distance = int(p.get("distance", 0))
+	credits = int(p.get("credits", 0))
+	jours_ecoules = int(p.get("jours_ecoules", 0))
+	heure_jour = int(p.get("heure_jour", 0))
+	articles_trouves = p.get("articles_trouves", {})
+	var ship_body_nom := str(p.get("ship_body_nom", ""))
+	var corps_recherche_nom := str(p.get("corps_recherche_nom", ""))
+	ship_orbite_us = float(p.get("ship_orbite_us", 0.0))
+	ship_angle = float(p.get("ship_angle", 0.0))
+	ship = Ship.new()
+	_appliquer_champs(ship, data.get("vaisseau", {}))
+	characters = []
+	for cd in data.get("equipage", {}).get("personnages", []):
+		var c := Character.new()
+		_appliquer_champs(c, cd)
+		characters.append(c)
+	captain = null
+	var cap_nom := str(data.get("equipage", {}).get("capitaine", ""))
+	if cap_nom != "":
+		for c in characters:
+			if (str(c.prenom) + " " + str(c.nom)) == cap_nom:
+				captain = c
+				break
+	current_system = get_system(current_pos)
+	systems_cache.clear()
+	char_tokens.clear()
+	for c in characters:
+		make_token(c)
+	ship_body = null
+	corps_recherche = null
+	for c in current_system.corps:
+		if str(c.get("nom", "")) == ship_body_nom:
+			ship_body = c
+		if corps_recherche_nom != "" and str(c.get("nom", "")) == corps_recherche_nom:
+			corps_recherche = c
+	journal.text = str(data.get("journal", ""))
+	refresh_all()
+	return true
+
 func _on_pause_id(id: int) -> void:
 	match id:
 		PAUSE_ROTATION_AUTO:
 			_appliquer_rotation_auto(pause_menu.is_item_checked(_index_pause_item(PAUSE_ROTATION_AUTO)))
 			_sauvegarder_prefs()
 		0:
+			_sauvegarder_partie()
 			get_tree().quit()
 		1:
 			if get_tree().current_scene != null:
