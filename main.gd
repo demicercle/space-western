@@ -569,6 +569,22 @@ func _sauvegarder_et_quitter() -> void:
 	await get_tree().process_frame
 	get_tree().quit()
 
+func _effacer_sauvegarde() -> bool:
+	var ok := true
+	if FileAccess.file_exists(SAVE_PATH):
+		ok = DirAccess.remove_absolute(SAVE_PATH) == OK and ok
+	var tmp := SAVE_PATH + ".tmp"
+	if FileAccess.file_exists(tmp):
+		ok = DirAccess.remove_absolute(tmp) == OK and ok
+	return ok and not FileAccess.file_exists(SAVE_PATH)
+
+func _relancer_depuis_debut() -> void:
+	_effacer_sauvegarde()
+	if get_tree().current_scene != null:
+		get_tree().reload_current_scene()
+	else:
+		get_tree().change_scene_to_file("res://main.tscn")
+
 func _on_pause_id(id: int) -> void:
 	match id:
 		PAUSE_ROTATION_AUTO:
@@ -577,10 +593,7 @@ func _on_pause_id(id: int) -> void:
 		0:
 			_sauvegarder_et_quitter()
 		1:
-			if get_tree().current_scene != null:
-				get_tree().reload_current_scene()
-			else:
-				get_tree().change_scene_to_file("res://main.tscn")
+			_ask_voyage_confirm("Êtes-vous sûr ? Ceci effacera votre partie sauvegardée et relancera le jeu depuis le début.", _relancer_depuis_debut)
 		2:
 			if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
