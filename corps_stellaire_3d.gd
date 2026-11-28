@@ -72,7 +72,9 @@ func _conectar_ui() -> void:
 
 func _ready() -> void:
 	get_viewport().physics_object_picking = true
+	auto_rotate = Nav3D.rotation_auto
 	_conectar_ui()
+	rot_check.button_pressed = auto_rotate
 	if not Nav3D.mode_integre:
 		_build_environment()
 	_build_camera()

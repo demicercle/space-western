@@ -104,7 +104,9 @@ func _conectar_ui() -> void:
 func _ready() -> void:
 	integre = Nav3D.mode_integre
 	mode_fixe = Nav3D.mode_fixe if integre else ""
+	auto_rotate = Nav3D.rotation_auto
 	_conectar_ui()
+	rot_check.button_pressed = auto_rotate
 	if integre:
 		ui.visible = false
 	_build_environment()

@@ -11,4 +11,5 @@ static var vaisseau_orbite := -1.0
 static var vaisseau_angle := 0.0
 static var vaisseau_body: Variant = null
 static var seed_globale := 0
+static var rotation_auto := true
 static var pos := Vector2i(5, 21)

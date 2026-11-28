@@ -113,6 +113,9 @@ var sellbuy_mode := ""
 var pending_virer: Character = null
 var panel_style: StyleBoxFlat
 var pause_menu: PopupMenu
+var prefs := ConfigFile.new()
+const PREFS_PATH := "user://prefs.cfg"
+const PAUSE_ROTATION_AUTO := 10
 
 static func post_name_static(i: int) -> String:
 	if i < POSTS.size():
@@ -126,6 +129,7 @@ func _ready() -> void:
 	_build_context_menu()
 	_build_pause_menu()
 	pause_button.pressed.connect(_toggle_pause_menu)
+	_appliquer_rotation_auto(pause_menu.is_item_checked(_index_pause_item(PAUSE_ROTATION_AUTO)))
 	_start_game()
 
 func _setup_theme() -> void:
@@ -408,7 +412,10 @@ func _build_pause_menu() -> void:
 	pause_menu.add_separator()
 	pause_menu.add_item("Voir le corps céleste en 3D (scène à part)", 8)
 	pause_menu.add_item("Exploration 3D : galactique / système / local (scène à part)", 9)
+	pause_menu.add_separator()
+	pause_menu.add_check_item("Rotation automatique (cartes 3D)", PAUSE_ROTATION_AUTO)
 	pause_menu.id_pressed.connect(_on_pause_id)
+	_charger_prefs()
 
 func _toggle_pause_menu() -> void:
 	if pause_menu.visible:
@@ -438,8 +445,35 @@ func _unhandled_input(event: InputEvent) -> void:
 			tabs.current_tab = t
 		get_viewport().set_input_as_handled()
 
+func _index_pause_item(id: int) -> int:
+	for i in pause_menu.item_count:
+		if pause_menu.get_item_id(i) == id:
+			return i
+	return -1
+
+func _charger_prefs() -> void:
+	prefs = ConfigFile.new()
+	prefs.load(PREFS_PATH)
+	var rot: bool = bool(prefs.get_value("affichage", "rotation_auto", true))
+	pause_menu.set_item_checked(_index_pause_item(PAUSE_ROTATION_AUTO), rot)
+	Nav3D.rotation_auto = rot
+
+func _appliquer_rotation_auto(rot: bool) -> void:
+	Nav3D.rotation_auto = rot
+	for h in hubs_3d:
+		h.auto_rotate = rot
+		if h.rot_check != null:
+			h.rot_check.button_pressed = rot
+
+func _sauvegarder_prefs() -> void:
+	prefs.set_value("affichage", "rotation_auto", pause_menu.is_item_checked(_index_pause_item(PAUSE_ROTATION_AUTO)))
+	prefs.save(PREFS_PATH)
+
 func _on_pause_id(id: int) -> void:
 	match id:
+		PAUSE_ROTATION_AUTO:
+			_appliquer_rotation_auto(pause_menu.is_item_checked(_index_pause_item(PAUSE_ROTATION_AUTO)))
+			_sauvegarder_prefs()
 		0:
 			get_tree().quit()
 		1:
