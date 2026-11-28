@@ -459,7 +459,7 @@ func _serialiser_scans() -> Dictionary:
 			scans[str(key)] = corps_scans
 	return scans
 
-func _sauvegarder_partie() -> void:
+func _sauvegarder_partie() -> bool:
 	var data := {
 		"scans": _serialiser_scans(),
 		"partie": {
@@ -480,10 +480,18 @@ func _sauvegarder_partie() -> void:
 		"equipage": {"personnages": _serialiser_refs(characters), "capitaine": (str(captain.prenom) + " " + str(captain.nom)) if captain != null else ""},
 		"journal": journal.text,
 	}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(data, "\t"))
-		f.close()
+	var tmp := SAVE_PATH + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(data, "\t"))
+	f.flush()
+	f.close()
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(SAVE_PATH)
+	if DirAccess.rename_absolute(tmp, SAVE_PATH) != OK:
+		return false
+	return FileAccess.file_exists(SAVE_PATH)
 
 func _restaurer_scans(scans: Dictionary) -> void:
 	for key in scans.keys():
@@ -554,14 +562,20 @@ func _charger_partie() -> bool:
 	refresh_all()
 	return true
 
+func _sauvegarder_et_quitter() -> void:
+	var ok := _sauvegarder_partie()
+	if not ok:
+		_append_journal("[color=ff5544]Échec de l'écriture de la sauvegarde[/color]")
+	await get_tree().process_frame
+	get_tree().quit()
+
 func _on_pause_id(id: int) -> void:
 	match id:
 		PAUSE_ROTATION_AUTO:
 			_appliquer_rotation_auto(pause_menu.is_item_checked(_index_pause_item(PAUSE_ROTATION_AUTO)))
 			_sauvegarder_prefs()
 		0:
-			_sauvegarder_partie()
-			get_tree().quit()
+			_sauvegarder_et_quitter()
 		1:
 			if get_tree().current_scene != null:
 				get_tree().reload_current_scene()
