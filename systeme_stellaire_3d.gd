@@ -419,7 +419,8 @@ func _construire_vaisseau() -> void:
 		mat.emission_energy_multiplier = 1.2
 		mi.material_override = mat
 		vaisseau_node.add_child(mi)
-	_ajouter_label_2d("Vaisseau (%s US)" % MAUtils.fmt_num(Nav3D.vaisseau_orbite), vaisseau_node, Vector3(0, 1.2, 0), Color(1.0, 0.45, 0.4), "vaisseau")
+	_ajouter_label_2d("^", vaisseau_node, Vector3(0, 1.5, 0), Color(1.0, 0.45, 0.4), "vaisseau_pos", true)
+	_ajouter_label_2d("Vaisseau (%s US)" % MAUtils.fmt_num(Nav3D.vaisseau_orbite), vaisseau_node, Vector3(0, 2.2, 0), Color(1.0, 0.45, 0.4), "vaisseau")
 	system_root.add_child(vaisseau_node)
 	if Nav3D.vaisseau_body != null and sys.corps.has(Nav3D.vaisseau_body):
 		var idx: int = sys.corps.find(Nav3D.vaisseau_body)
@@ -638,7 +639,8 @@ func _construire_galaxie() -> void:
 		m.albedo_color = vcol
 		mi.material_override = m
 		gal_vaisseau.add_child(mi)
-	gal_vaisseau_label = _ajouter_label_2d("", gal_vaisseau, Vector3(0, 1.0, 0), Color(1.0, 0.5, 0.45), "")
+	_ajouter_label_2d("^", gal_vaisseau, Vector3(0, 1.5, 0), Color(1.0, 0.5, 0.45), "vaisseau_gal", true)
+	gal_vaisseau_label = _ajouter_label_2d("", gal_vaisseau, Vector3(0, 2.1, 0), Color(1.0, 0.5, 0.45), "")
 	gal_vaisseau_label_e = labels_2d[labels_2d.size() - 1]
 	gal_vaisseau_label_e["cle"] = "galcell:%d:%d" % [pos.x, pos.y]
 	gal_root.add_child(gal_vaisseau)
@@ -874,15 +876,15 @@ func _maj_ui() -> void:
 				lignes.append("[b]%s[/b] : %s" % [k, str(corps_selectionne[k])])
 		info_label.text = String.chr(10).join(lignes)
 
-func _ajouter_label_2d(texte: String, cible: Node3D, decal: Vector3, col: Color, cle: String) -> Label:
+func _ajouter_label_2d(texte: String, cible: Node3D, decal: Vector3, col: Color, cle: String, p_toujours := false) -> Label:
 	var lb := Label.new()
 	lb.text = texte
 	lb.modulate = col
 	lb.add_theme_font_size_override("font_size", TAILLE_POLICE_LABEL_2D)
 	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lb.visible = false
+	lb.visible = p_toujours
 	cible.add_child(lb)
-	labels_2d.append({"label": lb, "cible": cible, "decal": decal, "cle": cle})
+	labels_2d.append({"label": lb, "cible": cible, "decal": decal, "cle": cle, "toujours": p_toujours})
 	return lb
 
 func _maj_labels_2d(cles: Array) -> void:
@@ -898,7 +900,7 @@ func _maj_labels_2d(cles: Array) -> void:
 			continue
 		restants.append(e)
 		var cible = e["cible"]
-		if not is_instance_valid(cible) or not cible.is_visible_in_tree() or not cles.has(e["cle"]):
+		if not is_instance_valid(cible) or not cible.is_visible_in_tree() or (not bool(e.get("toujours", false)) and not cles.has(e["cle"])):
 			lb.visible = false
 			continue
 		var monde: Vector3 = cible.to_global(e["decal"])
